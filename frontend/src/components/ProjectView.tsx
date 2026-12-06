@@ -9,6 +9,7 @@ import ProjectDetailsDialog from './ProjectDetailsDialog'
 import PrivateChatToggle, { filterPrivateChats } from './PrivateChatToggle'
 import ItemMenu from './ItemMenu'
 
+// Project home has buttons, not a composer: docs/adr/0073-project-home-has-buttons-not-a-composer.md
 export default function ProjectView({ onOpenSidebar }: { onOpenSidebar: () => void }) {
   const { projectId = '' } = useParams()
   const [params] = useSearchParams()
@@ -24,7 +25,6 @@ export default function ProjectView({ onOpenSidebar }: { onOpenSidebar: () => vo
   const [details, setDetails] = useState(false)
   const [addChats, setAddChats] = useState(false)
   const [query, setQuery] = useState('')
-  const [draft, setDraft] = useState('')
   const [description, setDescription] = useState('')
   const [instructions, setInstructions] = useState('')
   const previousProjectText = useRef({ projectId: '', description: '', instructions: '' })
@@ -69,7 +69,7 @@ export default function ProjectView({ onOpenSidebar }: { onOpenSidebar: () => vo
   }, [projectId, updateProject, patchChat, mergeProjectFiles])
   useEffect(() => {
     currentProject.current = projectId
-    setLoading(true); setFiles([]); setMemories([]); setDraft(''); setQuery(''); setActionError(''); setShowPrivate(false)
+    setLoading(true); setFiles([]); setMemories([]); setQuery(''); setActionError(''); setShowPrivate(false)
     void refresh()
     return () => { currentProject.current = '' }
   }, [refresh, projectId])
@@ -109,9 +109,9 @@ export default function ProjectView({ onOpenSidebar }: { onOpenSidebar: () => vo
     await api.updateProject(projectId, fields)
     updateProject(projectId, { ...fields, defaultModel: fields.defaultModel === null ? undefined : fields.defaultModel ?? project?.defaultModel })
   }
-  function startChat(e?: React.FormEvent) {
-    e?.preventDefault(); bumpNewChatTick()
-    navigate(`/c/new?project=${projectId}`, { state: { draft } })
+  function startChat() {
+    bumpNewChatTick()
+    navigate(`/c/new?project=${projectId}`, { state: { draft: '' } })
   }
   async function upload(file: File) {
     const target = projectId
@@ -146,21 +146,15 @@ export default function ProjectView({ onOpenSidebar }: { onOpenSidebar: () => vo
       <button className="btn-icon btn-hamburger" onClick={onOpenSidebar} title="Open sidebar">☰</button>
       <h2>{project?.name ?? 'Project'}</h2>
       <ItemMenu label="Project actions"><button onClick={() => setEdit({ kind: 'name', id: projectId, text: project?.name ?? '' })}>Rename project</button><button onClick={() => setDetails(true)}>Project settings</button></ItemMenu>
-      <button className="btn-action" onClick={() => startChat()}>+ New chat</button>
     </header>
     <div className="project-view-body">
       {error && <div className="error-banner" role="alert">{error} <button onClick={() => refresh()}>Retry</button></div>}
       {actionError && <div className="error-banner" role="alert">{actionError} <button onClick={() => setActionError('')}>Dismiss</button></div>}
       {project?.description && <p className="project-description">{project.description}</p>}
-      <form className="project-composer" onSubmit={startChat}>
-        <label htmlFor="project-question">What would you like to work on?</label>
-        <textarea id="project-question" placeholder="Start a conversation using this project’s knowledge…" value={draft} onChange={e => setDraft(e.target.value)} />
-        <button className="btn-primary" type="submit">Start chat →</button>
-      </form>
       <nav className="project-tabs" aria-label="Project sections"><button aria-pressed={tab === 'chats'} onClick={() => setTab('chats')}>Chats ({projectChats.length})</button><button aria-pressed={tab === 'knowledge'} onClick={() => setTab('knowledge')}>Knowledge ({files.length + memories.length})</button></nav>
       {loading && <p role="status">Loading project…</p>}
       {tab === 'chats' ? <section className="project-section">
-        <div className="section-toolbar"><input className="search-field" aria-label="Filter project chats" placeholder="Filter chats…" value={query} onChange={e => setQuery(e.target.value)} /><button className="btn-action" onClick={() => setAddChats(true)}>Add existing chats</button><PrivateChatToggle visible={showPrivate} onToggle={() => setShowPrivate(v => !v)} /></div>
+        <div className="section-toolbar"><button className="btn-primary" onClick={startChat}>+ New chat</button><button className="btn-action" onClick={() => setAddChats(true)}>Add existing chats</button><input className="search-field" aria-label="Filter project chats" placeholder="Filter chats…" value={query} onChange={e => setQuery(e.target.value)} /><PrivateChatToggle visible={showPrivate} onToggle={() => setShowPrivate(v => !v)} /></div>
         {!loading && !matchingChats.length && <p className="panel-empty">No chats here yet. Start a conversation or add an existing chat.</p>}
         {matchingChats.map(c => <div key={c.chatId} className="chat-item project-chat-row"><Link className="chat-item-content" to={`/c/${c.chatId}`}><strong>{c.sensitive ? 'Private chat' : c.title}</strong>{!c.sensitive && c.summary && <span className="chat-summary">{c.summary}</span>}<small>{new Date(lastActivity(c)).toLocaleDateString()}</small></Link><ItemMenu label={`Actions for ${c.title}`}><button onClick={() => action(async () => { await api.moveChatToProject(c.chatId, null); updateChatProjectId(c.chatId, null) })}>Remove from project</button><button onClick={() => navigate(`/c/${c.chatId}`)}>Open chat</button></ItemMenu></div>)}
       </section> : <div className="knowledge-sections">

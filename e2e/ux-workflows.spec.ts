@@ -27,14 +27,16 @@ test('project defaults survive reload and can be reset; project creation stays a
   } finally { await request(page, 'DELETE', `/projects/${p.projectId}`) }
 })
 
-test('project home carries a question into a draft without sending it', async ({ page }) => {
+test('project home New chat opens an empty project draft without sending it', async ({ page }) => {
   await openApp(page)
   const p = await newProject(page, 'composer')
   try {
     await page.goto(`/p/${p.projectId}`)
-    await page.getByLabel('What would you like to work on?').fill('Help me plan the next release')
-    await page.getByRole('button', { name: 'Start chat →' }).click()
-    await expect(page.locator('.message-input')).toHaveValue('Help me plan the next release')
+    await expect(page.locator('.project-view textarea')).toHaveCount(0)
+    await expect(page.locator('.project-view-header').getByRole('button', { name: '+ New chat' })).toHaveCount(0)
+    await page.locator('.section-toolbar').getByRole('button', { name: '+ New chat', exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`/c/new\\?project=${p.projectId}`))
+    await expect(page.locator('.message-input')).toHaveValue('')
     await expect(page.getByLabel('Project', { exact: true })).toHaveValue(p.projectId)
     await expect(page.locator('.btn-stop')).toHaveCount(0)
     await page.locator('.message-input').fill('An edited project question')
@@ -177,7 +179,7 @@ for (const width of [320, 390, 768, 1440]) {
     try {
       await page.goto(`/p/${p.projectId}`)
       await expect(page.getByRole('heading', { name: p.name })).toBeVisible()
-      await assertFits(page, '.project-view-header button, .project-view-header summary, .project-tabs button')
+      await assertFits(page, '.project-view-header button, .project-view-header summary, .project-tabs button, .section-toolbar > *')
       if (width <= 720) {
         await page.getByTitle('Open sidebar').click()
         await expect(page.locator('.layout')).toHaveClass(/sidebar-open/)

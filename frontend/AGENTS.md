@@ -26,7 +26,7 @@ chrome out of view. Form text on phones is at least 16px to avoid input zoom.
 
 Routes: `/c/new` is an unsaved draft, `/c/:chatId` a conversation, and
 `/p/:projectId` the project home. `?project=` supplies draft membership;
-route state may carry draft text from the project composer or a file action.
+route state may carry draft text from a project file action.
 All creation buttons open drafts, and only the first message creates a chat.
 Starting another draft retains the current draft's project scope and clears its
 input. Incoming project questions are consumed once from route state and stored
@@ -34,8 +34,9 @@ as drafts, so reload restores subsequent edits rather than the original question
 
 ## Project home
 
-`ProjectView.tsx` leads with the project description and a draft composer, then
-Chats/Knowledge sections. Chats can be filtered or added from existing history.
+`ProjectView.tsx` leads with the project description, then Chats/Knowledge
+sections. The Chats toolbar holds New chat (an empty draft in the project) and Add
+existing chats, then the filter (ADR 0073).
 Knowledge groups instructions, project files, and saved facts. Files open through
 signed original URLs, expose descriptive inclusion choices, and can prepare a
 question about that source. `?file=` opens Knowledge and locates the file.
