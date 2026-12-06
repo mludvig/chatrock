@@ -13,6 +13,7 @@ import { useChatStore } from '../store/chatStore'
 import MessageBubble, { UsageStats } from './MessageBubble'
 import ChatDetailsDialog from './ChatDetailsDialog'
 import ItemMenu from './ItemMenu'
+import NewProjectDialog from './NewProjectDialog'
 import { describeChatPrivacy } from '../lib/privacyDescription'
 import { queuedBubble, takeInjected } from '../lib/queuedMessages'
 import { countPdfAttachments, PDF_CONTENT_TYPE } from '../lib/pdfSupport'
@@ -29,6 +30,9 @@ interface Props {
 // Shift+Enter awkward to reach, so Enter always inserts a newline and the send button
 // (or its arrow) is the only way to submit.
 const isMobileViewport = () => window.matchMedia('(max-width: 720px)').matches
+
+// Sentinel value of the header project select's "+ New project…" option.
+const NEW_PROJECT = '__new_project__'
 
 // Unsent composer text survives a reload/app-close until the send it belongs to is
 // confirmed delivered (see armAckWatchdog/handleAckTimeout below) — one global slot rather
@@ -129,6 +133,7 @@ export default function ChatView({ models, defaultModel, onModelChange, onOpenSi
   // For /c/new: project picker in the header, so a chat can be filed into a project
   // before its first send instead of only via "New chat" from inside a project.
   const [draftProjectId, setDraftProjectId] = useState('')
+  const [creatingProject, setCreatingProject] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [detailsTab, setDetailsTab] = useState<'settings' | 'share'>('settings')
 
@@ -1674,9 +1679,10 @@ export default function ChatView({ models, defaultModel, onModelChange, onOpenSi
             <FontAwesomeIcon icon={faEyeSlash} /> Sensitive
           </span>
         )}
-        {projects.length > 0 && <select className="header-project-select" aria-label="Project" title="Move chat to a project" value={isNew ? draftProjectId : activeChat?.projectId ?? ''} onChange={e => changeProject(e.target.value)}>
-          <option value="">No project</option>{projects.map(p => <option value={p.projectId} key={p.projectId}>{p.name}</option>)}
-        </select>}
+        <select className="header-project-select" aria-label="Project" title="Move chat to a project" value={isNew ? draftProjectId : activeChat?.projectId ?? ''} onChange={e => { if (e.target.value === NEW_PROJECT) setCreatingProject(true); else void changeProject(e.target.value) }}>
+          <option value="">No project</option><option value={NEW_PROJECT}>+ New project…</option>{projects.map(p => <option value={p.projectId} key={p.projectId}>{p.name}</option>)}
+        </select>
+        <NewProjectDialog open={creatingProject} onClose={() => setCreatingProject(false)} onCreated={changeProject} />
         {!isNew && <ItemMenu label="Chat actions"><button onClick={() => { setDetailsTab('share'); setDetailsOpen(true) }}>Share / export</button><button onClick={() => handleChatSettingsChange({})}>Use inherited settings</button></ItemMenu>}
         {/* Per-send controls (model, reasoning, project, Private) live in the composer
             toolbar, not here — see docs/adr/0028-composer-owns-per-send-controls.md. The header

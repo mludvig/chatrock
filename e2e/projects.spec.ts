@@ -52,3 +52,25 @@ test('existing chats can be added from a project and removed without deleting', 
     await expect(page.locator(`.chat-list a[href="/c/${c.chatId}"]`)).toBeVisible()
   } finally { await request(page, 'DELETE', `/chats/${c.chatId}`); await request(page, 'DELETE', `/projects/${p.projectId}`) }
 })
+
+test('a draft can create a new project from the header select and keep its text', async ({ page }) => {
+  await openApp(page)
+  const name = `E2E UX inline ${Date.now()}`
+  let projectId = ''
+  try {
+    await page.locator('.message-input').fill('A long prompt that belongs in its own project')
+    const select = page.getByLabel('Project', { exact: true })
+    await expect(select.locator('option').nth(1)).toHaveText('+ New project…')
+    await select.selectOption({ label: '+ New project…' })
+    await page.getByLabel('New project name').fill(name)
+    await page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.locator('.project-item').filter({ hasText: name })).toBeVisible()
+    const { projects } = await request<{ projects: Array<{ projectId: string; name: string }> }>(page, 'GET', '/projects')
+    projectId = projects.find(p => p.name === name)?.projectId ?? ''
+    expect(projectId).not.toBe('')
+    await expect(select).toHaveValue(projectId)
+    await expect(page).toHaveURL(/\/c\/new/)
+    await expect(page.locator('.message-input')).toHaveValue('A long prompt that belongs in its own project')
+  } finally { if (projectId) await request(page, 'DELETE', `/projects/${projectId}`) }
+})

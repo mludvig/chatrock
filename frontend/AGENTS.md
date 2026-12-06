@@ -64,7 +64,8 @@ existing budgets: Standard = `brief`, Research = `extended`, Deep research =
 mode are saved to the chat only when a message is sent with them, never on selection;
 switching model keeps the effort when the new model supports it. The chat list and
 project activity sort by `lastMessageAt` (`lib/sort.ts`), never `updatedAt` — see ADR 0049.
-The header project select assigns drafts and moves saved chats.
+The header project select assigns drafts and moves saved chats; its "+ New project…"
+option creates a project in place, keeping the draft text (ADR 0072).
 A project chip links to the project home on desktop; mobile retains the selector.
 
 `draftModelSettings` contains explicit chat overrides, not copied defaults.
