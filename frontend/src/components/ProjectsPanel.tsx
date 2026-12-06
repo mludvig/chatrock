@@ -71,11 +71,11 @@ export default function ProjectsPanel() {
       </ItemMenu>
     </div>)}</div>
     {!projects.length && !creating && <p className="empty-hint">Group chats and share knowledge in a project.</p>}
-    <Dialog open={!!deleting} onClose={() => setDeleting(null)} title="Delete project">
+    <Dialog open={!!deleting} onClose={() => setDeleting(null)} title="Delete project"><div className="dialog-form">
       <p>Delete <strong>{deleting?.name}</strong> and its files and saved facts? This cannot be undone.</p>
       {deletingChats.length > 0 && <label className="delete-chats-option"><input type="checkbox" checked={deleteChats} onChange={e => setDeleteChats(e.target.checked)} /> Also delete its {deletingChats.length === 1 ? 'chat' : `${deletingChats.length} chats`}</label>}
       {deletingChats.length > 0 && !deleteChats && <p className="memory-hint">The chats will be kept outside the project.</p>}
       <div className="form-actions"><button onClick={() => setDeleting(null)}>Cancel</button><button className="btn-danger" disabled={pending} onClick={remove}>{pending ? 'Deleting…' : 'Delete project'}</button></div>
-    </Dialog>
+    </div></Dialog>
   </section>
 }

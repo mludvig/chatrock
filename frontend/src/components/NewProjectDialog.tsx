@@ -30,7 +30,7 @@ export default function NewProjectDialog({ open, onClose, onCreated }: {
     finally { setPending(false) }
   }
   return <Dialog open={open} onClose={close} title="New project">
-    <form onSubmit={create}>
+    <form className="dialog-form" onSubmit={create}>
       <input autoFocus className="search-field" aria-label="New project name" placeholder="Project name…" value={name} onChange={e => setName(e.target.value)} />
       {error && <p role="alert">{error}</p>}
       <div className="form-actions"><button type="button" onClick={close}>Cancel</button><button disabled={pending || !name.trim()}>{pending ? 'Creating…' : 'Create'}</button></div>
