@@ -520,10 +520,13 @@ export async function listProjects(sub: string) {
   return res.Items ?? []
 }
 
+// Consistent, so a project refresh right after a PATCH can't hand back the old values
+// and overwrite what the user just saved.
 export async function getProject(sub: string, projectId: string) {
   const res = await ddb.send(new GetCommand({
     TableName: TABLE,
     Key: buildProjectKey(sub, projectId),
+    ConsistentRead: true,
   }))
   return res.Item
 }

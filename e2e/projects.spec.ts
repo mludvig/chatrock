@@ -17,9 +17,18 @@ test('creation is explicit, rename persists, and deletion can keep member chats'
     await page.getByLabel('Project actions', { exact: true }).click()
     await page.getByRole('button', { name: 'Rename project', exact: true }).click()
     await page.getByLabel('Edit text').fill(`${name} renamed`)
+    // Hold the save back: the new name must show before the server answers.
+    await page.route(`**/api/projects/${id}`, async r => { if (r.request().method() === 'PATCH') await new Promise(done => setTimeout(done, 3000)); await r.continue() })
+    const saved = page.waitForResponse(r => r.request().method() === 'PATCH' && r.url().endsWith(`/api/projects/${id}`))
     await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 1500 })
+    await expect(page.getByRole('heading', { name: `${name} renamed` })).toBeVisible({ timeout: 1500 })
+    await expect(page.locator('.project-item').filter({ hasText: `${name} renamed` })).toBeVisible({ timeout: 1500 })
+    await saved
+    await page.unroute(`**/api/projects/${id}`)
     await expect(page.getByRole('heading', { name: `${name} renamed` })).toBeVisible()
     await page.reload()
+    await expect(page.getByRole('heading', { name: `${name} renamed` })).toBeVisible()
     const row = page.locator('.project-item').filter({ hasText: `${name} renamed` })
     await row.locator('summary').click()
     await page.getByRole('button', { name: 'Delete project', exact: true }).click()

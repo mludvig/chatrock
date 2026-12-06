@@ -4,7 +4,7 @@ import {
   buildChatKey, buildMsgKey, buildConnKey, buildTurnKey, ddb, listMessages,
   buildUserPrefKey, getUserPrefs, putUserPrefs,
   buildUserMemKey, listUserMemories, putUserMemory, deleteUserMemory,
-  updateChatSummary, updateProjectMemory, recordChatSend,
+  updateChatSummary, updateProjectMemory, recordChatSend, getProject,
 } from '../../src/lib/dynamo'
 import { UpdateCommand } from '@aws-sdk/lib-dynamodb'
 
@@ -13,6 +13,12 @@ beforeEach(() => {
   jest.spyOn(ddb, 'send').mockImplementation(mockSend)
 })
 afterEach(() => jest.restoreAllMocks())
+
+test('getProject reads consistently so a refresh after a save never returns the old values', async () => {
+  mockSend.mockResolvedValueOnce({ Item: { name: 'Renamed' } })
+  expect(await getProject('sub1', 'proj1')).toEqual({ name: 'Renamed' })
+  expect(mockSend.mock.calls[0][0].input).toMatchObject({ Key: { PK: 'USER#sub1', SK: 'PROJECT#proj1' }, ConsistentRead: true })
+})
 
 test('buildChatKey returns correct PK/SK', () => {
   const k = buildChatKey('sub1', 'chat1')
