@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted.
+Accepted. GPT-6.2 Sol and Astra read PDFs as of December 2026 (verified live); Grok 4.7
+is the model without PDF support.
 
 ## Context
 

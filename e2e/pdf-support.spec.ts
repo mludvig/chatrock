@@ -1,5 +1,5 @@
 /**
- * End-to-end test: switching a chat with PDFs to a model without PDF support (GPT-6.2 Sol)
+ * End-to-end test: switching a chat with PDFs to a model without PDF support (Grok 4.7)
  * warns about the PDFs in its history, blocks sending a pending PDF, refuses a new one, and
  * still answers once the pending PDF is removed.
  * See docs/adr/0071-pdf-support-separate-from-text-documents.md.
@@ -40,8 +40,8 @@ test('a model without PDF support warns about PDFs instead of failing', async ({
   // A PDF pending in the tray when switching to a model that can't read it blocks Send.
   await attach(page, PDF_FIXTURE)
   await expect(page.locator('.attachment-tray-item.uploading')).toHaveCount(0, { timeout: 30_000 })
-  await page.locator('.model-picker').selectOption({ label: 'GPT-6.2 Sol' })
-  await expect(page.locator('.error-banner.warning')).toContainText(/GPT-6.2 Sol can't read the PDF earlier in this chat/)
+  await page.locator('.model-picker').selectOption({ label: 'Grok 4.7' })
+  await expect(page.locator('.error-banner.warning')).toContainText(/Grok 4.7 can't read the PDF earlier in this chat/)
   await expect(page.locator('.attachment-tray-item.error')).toHaveCount(1)
   await input.fill('What is 2 + 2? Digits only.')
   await expect(page.locator('.btn-send')).toBeDisabled()

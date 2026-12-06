@@ -2,6 +2,7 @@
 // events), not raw HTTP/SSE bytes — the SDK already parses SSE into typed events, so the
 // fake is structurally the same trick tests/lib/bedrock.test.ts uses for Converse events.
 import { encodeOpaque, type NeutralMessage } from '../../../src/lib/llm/blocks'
+import { MODELS } from '../../../src/config/models'
 
 process.env.AWS_REGION = 'ap-southeast-2'
 
@@ -342,10 +343,16 @@ describe('bedrockResponses PDF support', () => {
     ],
   }]
   const sentParts = () => mockCreate.mock.calls[0][0].input[0].content as Array<Record<string, unknown>>
+  // No registered Responses model lacks PDF support, so register a stand-in for this suite.
+  const NO_PDF_MODEL = 'test.responses-no-pdf'
+  beforeAll(() => {
+    MODELS.push({ id: NO_PDF_MODEL, name: 'No PDF', capabilities: { provider: 'bedrock-responses', thinking: 'effort', attachments: true, pdf: false, promptCaching: 'explicit' } })
+  })
+  afterAll(() => { MODELS.splice(MODELS.findIndex(m => m.id === NO_PDF_MODEL), 1) })
 
   test('a model without PDF support gets a note instead of the file; text documents still go inline', async () => {
     mockCreate.mockResolvedValue(fakeStream([{ type: 'response.completed', response: completed }]))
-    await drain(bedrockResponsesProvider.streamTurn({ modelId: 'global.openai.gpt-6.2-sol', systemPrompt: '', messages, tools: [], settings: {}, cacheBoundaryIndex: -1 }))
+    await drain(bedrockResponsesProvider.streamTurn({ modelId: NO_PDF_MODEL, systemPrompt: '', messages, tools: [], settings: {}, cacheBoundaryIndex: -1 }))
 
     expect(sentParts().some(p => p.type === 'input_file')).toBe(false)
     expect(sentParts()).toContainEqual({ type: 'input_text', text: '[PDF "report.pdf" omitted: this model can\'t read PDFs]' })

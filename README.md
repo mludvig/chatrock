@@ -110,7 +110,7 @@ one deployment in one AWS account, with an opinionated deploy script.
 | Moonshot AI | Kimi K3 | Responses |
 | xAI | Grok 4.7 | Converse |
 
-This is the lineup as of November 2026. Adding a model takes one entry in
+This is the lineup as of December 2026. Adding a model takes one entry in
 [`backend/src/config/models.ts`](backend/src/config/models.ts). When a model is retired,
 its chats continue on the model that replaces it.
 
