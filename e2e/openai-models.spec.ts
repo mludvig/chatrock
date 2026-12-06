@@ -46,6 +46,6 @@ for (const label of GPT_MODEL_LABELS) {
     await input.fill('Repeat the Lambda timeout you found, as a number of minutes only.')
     await input.press('Enter')
     await waitForTurnDone(page, 2)
-    await expect(page.locator('.message.assistant').last()).toContainText(/15|90/, { timeout: 60_000 }) // 90 = Lambda Managed Instances' limit
+    await expect(page.locator('.message.assistant').last()).toContainText(/15|30|90/, { timeout: 60_000 }) // 30 = on-demand Event Functions, 90 = Lambda Managed Instances
   })
 }
