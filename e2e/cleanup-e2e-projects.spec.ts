@@ -12,6 +12,7 @@ test.use({ storageState: '.auth/state.json' })
 async function deleteViaMenu(page: Page, item: Locator) {
   await item.locator('.item-menu summary').click()
   await page.locator('.item-menu-content button', { hasText: 'Delete project' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete project', exact: true }).click()
 }
 
 async function deleteVisibleE2EProjects(page: Page): Promise<number> {
@@ -33,7 +34,6 @@ async function deleteVisibleE2EProjects(page: Page): Promise<number> {
       r => r.request().method() === 'DELETE' && /\/api\/projects\//.test(r.url()),
       { timeout: 8000 }
     )
-    page.once('dialog', d => d.accept())
     await deleteViaMenu(page, item)
     await deleteDone
     deleted++
@@ -62,7 +62,6 @@ test('delete all leftover E2E test projects', async ({ page }) => {
       r => r.request().method() === 'DELETE' && /\/api\/projects\//.test(r.url()),
       { timeout: 8000 }
     )
-    page.once('dialog', d => d.accept())
     await deleteViaMenu(page, ccit)
     await deleteDone
     console.log('Deleted: CCIT')

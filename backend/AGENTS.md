@@ -223,7 +223,7 @@ A share is a read-only public link to one chat: `https://<domain>/s/<shareId>`. 
 | `POST /api/projects` | create project |
 | `GET /api/projects/{projectId}` | get project + member chats |
 | `PATCH /api/projects/{projectId}` | update project fields |
-| `DELETE /api/projects/{projectId}` | delete project (un-assigns chats, removes memory/files/S3) |
+| `DELETE /api/projects/{projectId}` | delete project and its memory/files/S3; member chats are un-assigned, or deleted with `?deleteChats=true` |
 | `GET /api/projects/{projectId}/memory` | list project memories |
 | `POST /api/projects/{projectId}/memory` | add a project memory |
 | `PATCH /api/projects/{projectId}/memory/{memId}` | edit a project memory's text/category |

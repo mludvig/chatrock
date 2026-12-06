@@ -326,6 +326,28 @@ test('DELETE /api/projects/{projectId} cascade does NOT delete chats themselves'
   expect(mockDynamo.updateChatProject).toHaveBeenCalledWith('user-1', 'c1', null)
 })
 
+test('DELETE /api/projects/{projectId}?deleteChats=true deletes member chats instead of unassigning them', async () => {
+  mockDynamo.getProject.mockResolvedValue({ PK: 'USER#user-1', SK: 'PROJECT#proj-1', name: 'P' })
+  mockDynamo.listChats.mockResolvedValue([
+    { PK: 'USER#user-1', SK: 'CHAT#c1', title: 'C1', model: 'x', systemPrompt: '', createdAt: '', updatedAt: '', projectId: 'proj-1' },
+    { PK: 'USER#user-1', SK: 'CHAT#c2', title: 'C2', model: 'x', systemPrompt: '', createdAt: '', updatedAt: '', projectId: 'proj-1', sensitive: true },
+    { PK: 'USER#user-1', SK: 'CHAT#c3', title: 'C3', model: 'x', systemPrompt: '', createdAt: '', updatedAt: '' },
+  ])
+  mockDynamo.deleteChatItem.mockResolvedValue(undefined)
+  mockDynamo.batchDeleteKeys.mockResolvedValue(undefined)
+  mockDynamo.deleteProject.mockResolvedValue(undefined)
+
+  const event = { ...makeEvent('DELETE', '/api/projects/{projectId}', undefined, { projectId: 'proj-1' }), queryStringParameters: { deleteChats: 'true' } }
+  const res = result(await handler(event as any))
+  expect(res.statusCode).toBe(204)
+
+  expect(mockDynamo.deleteChatItem).toHaveBeenCalledTimes(2)
+  expect(mockDynamo.deleteChatItem).toHaveBeenCalledWith('user-1', 'c1')
+  expect(mockDynamo.deleteChatItem).toHaveBeenCalledWith('user-1', 'c2')
+  expect(mockDynamo.updateChatProject).not.toHaveBeenCalled()
+  expect(mockDynamo.deleteProject).toHaveBeenCalledWith('user-1', 'proj-1')
+})
+
 test('DELETE /api/projects/{projectId} deletes sub-resources when they exist', async () => {
   mockDynamo.getProject.mockResolvedValue({ PK: 'USER#user-1', SK: 'PROJECT#proj-1', name: 'P' })
   mockDynamo.listChats.mockResolvedValue([])

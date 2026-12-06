@@ -8,6 +8,7 @@ import {
   deleteProject,
   listChats,
   updateChatProject,
+  deleteChatItem,
   batchDeleteKeys,
   buildProjectKey,
   listProjectMemories,
@@ -162,12 +163,16 @@ export const handler = async (
     const project = await getProject(sub, projectId)
     if (!project) return err(404, 'Not found')
 
-    // 1. Un-assign member chats — deleting a project must not delete the chats in it
+    // 1. Member chats: deleted with ?deleteChats=true, otherwise un-assigned and kept.
+    // Deletion goes through the same stream cascade as DELETE /api/chats/{chatId}.
+    // See docs/adr/0074-optionally-delete-chats-with-their-project.md.
+    const deleteChats = event.queryStringParameters?.deleteChats === 'true'
     const allChats = await listChats(sub)
     const projectChats = allChats.filter(c => c.projectId === projectId)
-    await Promise.all(
-      projectChats.map(c => updateChatProject(sub, (c.SK as string).replace('CHAT#', ''), null)),
-    )
+    await Promise.all(projectChats.map(c => {
+      const chatId = (c.SK as string).replace('CHAT#', '')
+      return deleteChats ? deleteChatItem(sub, chatId) : updateChatProject(sub, chatId, null)
+    }))
 
     // 2. Delete all sub-resources (MEM# and FILE# rows) under PROJECT#<projectId>
     const subRes = await ddb.send(new QueryCommand({

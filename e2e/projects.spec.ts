@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { openApp, newProject, newChat, request } from './ux.helpers'
 
-test('creation is explicit, rename persists, and deletion keeps member chats', async ({ page }) => {
+test('creation is explicit, rename persists, and deletion can keep member chats', async ({ page }) => {
   await openApp(page)
   const name = `E2E UX lifecycle ${Date.now()}`
   await page.getByTitle('New project', { exact: true }).first().click()
@@ -22,8 +22,14 @@ test('creation is explicit, rename persists, and deletion keeps member chats', a
     await page.reload()
     const row = page.locator('.project-item').filter({ hasText: `${name} renamed` })
     await row.locator('summary').click()
-    page.once('dialog', async d => { expect(d.message()).toContain('chats will be kept'); await d.accept() })
     await page.getByRole('button', { name: 'Delete project', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    const option = dialog.getByLabel('Also delete its chat')
+    await expect(option).toBeChecked()
+    await option.uncheck()
+    await expect(dialog).toContainText('kept outside the project')
+    await dialog.getByRole('button', { name: 'Delete project', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
     await expect(row).toHaveCount(0)
     deleted = true
     const chat = await request<{ projectId?: string }>(page, 'GET', `/chats/${c.chatId}`)
@@ -73,4 +79,30 @@ test('a draft can create a new project from the header select and keep its text'
     await expect(page).toHaveURL(/\/c\/new/)
     await expect(page.locator('.message-input')).toHaveValue('A long prompt that belongs in its own project')
   } finally { if (projectId) await request(page, 'DELETE', `/projects/${projectId}`) }
+})
+
+test('deleting a project can delete its chats too', async ({ page }) => {
+  await openApp(page)
+  const p = await newProject(page, 'delete chats')
+  const inside = await newChat(page, p.projectId)
+  const outside = await newChat(page)
+  let deleted = false
+  try {
+    await page.goto(`/c/${inside.chatId}`)
+    const row = page.locator('.project-item').filter({ hasText: p.name })
+    await row.locator('summary').click()
+    await page.getByRole('button', { name: 'Delete project', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByLabel('Also delete its chat')).toBeChecked()
+    await dialog.getByRole('button', { name: 'Delete project', exact: true }).click()
+    await expect(row).toHaveCount(0)
+    deleted = true
+    await expect(page).toHaveURL(/\/c\/new/)
+    await expect(page.locator(`.chat-list a[href="/c/${inside.chatId}"]`)).toHaveCount(0)
+    await expect(request(page, 'GET', `/chats/${inside.chatId}`)).rejects.toThrow(/404/)
+    await expect.poll(async () => (await request<{ chatId: string }>(page, 'GET', `/chats/${outside.chatId}`)).chatId).toBe(outside.chatId)
+  } finally {
+    await request(page, 'DELETE', `/chats/${outside.chatId}`)
+    if (!deleted) { await request(page, 'DELETE', `/chats/${inside.chatId}`); await request(page, 'DELETE', `/projects/${p.projectId}`) }
+  }
 })

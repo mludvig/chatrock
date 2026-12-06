@@ -49,6 +49,8 @@ ID after the upload request; retry finalizes that existing upload. A missing loc
 upload can be removed and uploaded again. The server marks processing status older
 than fifteen minutes as an error for display.
 Failed files show Retry processing directly beside their status.
+Deleting a project (sidebar row menu) asks in a dialog whether to delete its chats
+too, checked by default; the count includes hidden private chats (ADR 0074).
 Refresh preserves known upload failures and in-flight local file rows; incomplete
 uploads found after reload can retry finalization immediately.
 
