@@ -6,6 +6,11 @@ dotenv.config()
 
 if (!process.env.E2E_BASE_URL) throw new Error('Set E2E_BASE_URL in .env (e.g. https://chat.example.com)')
 
+// The browser follows the standard proxy variables on its own, but Playwright's Node-side
+// requests (route.fetch, route.continue) only use `proxy` from this config, so pass them on.
+const proxyServer = process.env.E2E_PROXY ?? process.env.HTTPS_PROXY ?? process.env.https_proxy
+const proxyBypass = process.env.NO_PROXY ?? process.env.no_proxy
+
 export default defineConfig({
   testDir: './e2e',
   timeout: 120_000,    // generous — Bedrock + web search can be slow
@@ -16,7 +21,7 @@ export default defineConfig({
     baseURL: process.env.E2E_BASE_URL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    ...(process.env.E2E_PROXY ? { proxy: { server: process.env.E2E_PROXY } } : {}),
+    ...(proxyServer ? { proxy: { server: proxyServer, ...(proxyBypass ? { bypass: proxyBypass } : {}) } } : {}),
   },
 
   projects: [
