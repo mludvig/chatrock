@@ -83,6 +83,6 @@ test('thinking and search results survive page reload', async ({ page }) => {
   const cardCountAfter = await page.locator('.search-result-card').count()
   expect(cardCountAfter).toBeGreaterThanOrEqual(1)
 
-  // The answer text should also be present
-  await expect(page.locator('.message.assistant .md')).toBeVisible({ timeout: 5_000 })
+  // The answer text should also be present (it may be split around the tool call)
+  await expect(page.locator('.message.assistant .md').first()).toBeVisible({ timeout: 5_000 })
 })

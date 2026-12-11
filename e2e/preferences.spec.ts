@@ -7,7 +7,7 @@ test('personal defaults and advanced browsing have clear homes', async ({ page }
   await expect(page.locator('.prefs-panel')).toBeVisible()
   await expect(page.locator('.prefs-panel .pref-textarea')).toBeVisible()
   await page.getByText('Advanced browsing options', { exact: true }).click()
-  await expect(page.getByText('Web search provider', { exact: true })).toBeVisible()
+  await expect(page.getByText('Preferred search provider', { exact: true })).toBeVisible()
 })
 
 test('chat settings and reasoning remain available without crowding the composer', async ({ page }) => {

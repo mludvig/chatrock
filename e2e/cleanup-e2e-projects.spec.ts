@@ -1,12 +1,13 @@
 /**
- * One-shot cleanup: delete all leftover "E2E *" test projects from the live
- * test account. Run once, then delete this file.
+ * Maintenance, not a test: deletes every leftover "E2E *" project from the live test account.
+ * It would also delete projects other tests are using mid-run, so it only runs on request:
  *
- *   npm run test:e2e -- e2e/cleanup-e2e-projects.spec.ts
+ *   E2E_CLEANUP=1 npm run test:e2e -- e2e/cleanup-e2e-projects.spec.ts
  */
 import { test, expect, type Locator, type Page } from '@playwright/test'
 
 test.use({ storageState: '.auth/state.json' })
+test.skip(!process.env.E2E_CLEANUP, 'maintenance: set E2E_CLEANUP=1 to delete leftover E2E projects')
 
 // Row actions live in a ••• menu whose content is portalled to <body>.
 async function deleteViaMenu(page: Page, item: Locator) {
