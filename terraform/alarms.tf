@@ -113,6 +113,23 @@ resource "aws_cloudwatch_metric_alarm" "stream_error" {
   tags                = { Env = var.env }
 }
 
+# Responses a content filter or guardrail stopped, per model, from the `llm_call` line's
+# stopReason. A count to learn how often it happens, so no alarm.
+# See docs/adr/0075-filtered-responses-hand-the-prompt-back.md.
+resource "aws_cloudwatch_log_metric_filter" "content_filtered" {
+  name           = "chatrock-content-filtered-${var.env}"
+  log_group_name = "/aws/lambda/${aws_lambda_function.ws_send_message.function_name}"
+  pattern        = "{ $.event = \"llm_call\" && ($.stopReason = \"content_filtered\" || $.stopReason = \"guardrail_intervened\") }"
+
+  metric_transformation {
+    name       = "ContentFiltered"
+    namespace  = "Chatrock/${var.env}"
+    value      = "1"
+    unit       = "Count"
+    dimensions = { Model = "$.model" }
+  }
+}
+
 # Cross-account Bedrock auth (ssm.tf / backend/src/lib/bedrockAuth.ts): a real bearer token is
 # expected to load from SSM whenever bedrock_bearer_token isn't UNSET. `ssm_read_failed` means
 # the SSM GetParameter call itself errored (permissions, throttling, param deleted) — the app

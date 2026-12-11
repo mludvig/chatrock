@@ -265,6 +265,9 @@ require a `call: LlmCallContext` — `purpose` (a closed union: `chat`, `chat_ti
 unlabelled. `research_task` is the researcher sub-agent's own `converseStream` call
 (`lib/subAgent.ts`) — a deep turn's orchestrator round itself still logs under `chat`. A failed call emits the same event with
 `ok:false` + `error` on stderr, so one Insights filter on `event = "llm_call"` covers both.
+The `ContentFiltered` metric (`terraform/alarms.tf`, dimension `Model`) counts `llm_call` lines
+whose `stopReason` is `content_filtered` or `guardrail_intervened`
+(`docs/adr/0075-filtered-responses-hand-the-prompt-back.md`).
 
 ## Projects
 

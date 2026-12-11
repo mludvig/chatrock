@@ -6,6 +6,7 @@ import { api, defaultSettings, requestUpload, uploadToS3, RESEARCH_DEPTHS, THINK
 import type { Model, ModelCapabilities, ModelSettings, TokenUsage, Message, Step, Chat, ResearchDepth, ThinkingEffort } from '../api/http'
 import { parseSearchResults, parseSearchHistoryResults } from '../lib/toolResults'
 import { newId } from '../lib/ids'
+import { isFilteredStop } from '../lib/stopReason'
 import { useSaveStatus } from '../lib/useSaveStatus'
 import { sendMessage, cancelMessage, ensureConnected, disconnect, setWSHandlers, setConnectionStateHandler, setTurnInFlight, isConnected, reconnectNow } from '../api/ws'
 import type { WSEvent, ConnectionState } from '../api/ws'
@@ -172,6 +173,8 @@ export default function ChatView({ models, defaultModel, onModelChange, onOpenSi
 
   const [input, setInput] = useState('')
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  // The chat whose live turn just ended filtered, until its prompt is refilled.
+  const filteredRefillRef = useRef<string | null>(null)
   // Size the composer to its text whenever the text changes, typed or set by Edit, a draft or a fork.
   useLayoutEffect(() => {
     const el = inputRef.current
@@ -725,6 +728,9 @@ export default function ChatView({ models, defaultModel, onModelChange, onOpenSi
         clearIdleTimer(evt.chatId)
         const finalized = finalizeStream(evt.chatId)
         setSending(evt.chatId, false)
+        if (evt.type === 'done' && isFilteredStop(evt.stopReason) && evt.chatId === chatIdRef.current) {
+          filteredRefillRef.current = evt.chatId
+        }
         // Hydrate real msgId/parentId on the just-streamed answer so every bubble is
         // immediately re-runnable without a page reload. Reload the chat the stream
         // actually belonged to, not whatever chat happens to be viewed right now — if
@@ -1089,6 +1095,23 @@ export default function ChatView({ models, defaultModel, onModelChange, onOpenSi
       inputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     })
   }, [])
+
+  // A filtered answer hands its prompt back to the composer, exactly as Edit does.
+  // See docs/adr/0075-filtered-responses-hand-the-prompt-back.md.
+  const handleEditFiltered = useCallback((answer: Message) => {
+    const prompt = useChatStore.getState().messages.find(m => m.role === 'user' && 'msgId' in m && m.msgId === answer.parentId)
+    if (prompt && 'msgId' in prompt) handleEditRequest(prompt as Message)
+  }, [handleEditRequest])
+
+  // Refill once the reload brings the stored prompt and answer; never over a draft or an edit.
+  useEffect(() => {
+    if (!chatId || filteredRefillRef.current !== chatId) return
+    const last = messages[messages.length - 1]
+    if (!last || last.role !== 'assistant' || !('msgId' in last) || !isFilteredStop(last.stopReason)) return
+    filteredRefillRef.current = null
+    if (inputRef.current?.value.trim() || editingMsgId) return
+    handleEditFiltered(last)
+  }, [messages, chatId, editingMsgId, handleEditFiltered])
 
   const cancelEdit = useCallback(() => {
     setAttachments(prev => { prev.forEach(a => { if (a.localUrl) URL.revokeObjectURL(a.localUrl) }); return [] })
@@ -1805,6 +1828,7 @@ export default function ChatView({ models, defaultModel, onModelChange, onOpenSi
               onEscalate={activeChat ? handleEscalate : undefined}
               onNavigate={!isNew ? handleNavigate : undefined}
               onEditRequest={!isNew ? handleEditRequest : undefined}
+              onEditFiltered={!isNew ? handleEditFiltered : undefined}
               onForkToHere={!isNew ? handleForkToHere : undefined}
               onDeleteBranch={!isNew ? handleDeleteBranch : undefined}
               showTokenStats={effectiveShowTokenStats}

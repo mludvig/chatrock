@@ -50,6 +50,7 @@ import {
 import type { Message, Step, TokenUsage, ResearchDepth } from '../api/http'
 import { useChatStore } from '../store/chatStore'
 import type { StreamingMsg } from '../store/chatStore'
+import { isFilteredStop } from '../lib/stopReason'
 import { sanitizeUrl, ThinkingBlock, ToolCallPill } from './StepBlocks'
 
 // ── Code block with copy button ──────────────────────────────────────────────
@@ -194,6 +195,8 @@ interface Props {
   onEscalate?: (msgId: string, nextDepth: ResearchDepth) => void
   onNavigate?: (targetMsgId: string) => void
   onEditRequest?: (message: Message) => void
+  // Puts the prompt of a filtered answer back in the composer, as Edit does.
+  onEditFiltered?: (message: Message) => void
   onForkToHere?: (msgId: string, role: 'user' | 'assistant', text: string) => void
   onDeleteBranch?: (msgId: string) => void
   showTokenStats?: boolean
@@ -211,7 +214,7 @@ interface Props {
  * This preserves the think → search → think → answer interleaved structure.
  */
 const MessageBubble = memo(forwardRef<HTMLDivElement, Props>(function MessageBubble(
-  { message, onRerun, onContinue, onEscalate, onNavigate, onEditRequest, onForkToHere, onDeleteBranch, showTokenStats, subAgentProgress }, ref,
+  { message, onRerun, onContinue, onEscalate, onNavigate, onEditRequest, onEditFiltered, onForkToHere, onDeleteBranch, showTokenStats, subAgentProgress }, ref,
 ) {
   const isAssistant = message.role === 'assistant'
   const isStreaming = 'streaming' in message && message.streaming
@@ -220,6 +223,7 @@ const MessageBubble = memo(forwardRef<HTMLDivElement, Props>(function MessageBub
   const longWait = isStreaming && 'longWait' in message && !!(message as StreamingMsg).longWait
   const steps: Step[] = message.steps ?? []
   const outputLimited = isAssistant && !isStreaming && 'stopReason' in message && message.stopReason === 'max_tokens'
+  const filtered = isAssistant && !isStreaming && 'stopReason' in message && isFilteredStop(message.stopReason)
   const hasAnswerText = steps.some(step => step.kind === 'text' && step.text.trim())
   const [copied, setCopied] = useState(false)
   const { models } = useChatStore()
@@ -341,6 +345,20 @@ const MessageBubble = memo(forwardRef<HTMLDivElement, Props>(function MessageBub
           {onContinue && 'msgId' in message && (
             <button className="btn-secondary" onClick={() => onContinue(message.msgId)}>
               <FontAwesomeIcon icon={faPlay} /> Continue
+            </button>
+          )}
+        </div>
+      )}
+
+      {filtered && (
+        <div className="output-limit-notice" role="status">
+          <div>
+            <strong>No answer.</strong>{' '}
+            A safety filter stopped this response. You can reword your prompt, switch model, or send it again.
+          </div>
+          {onEditFiltered && 'msgId' in message && (
+            <button className="btn-secondary" onClick={() => onEditFiltered(message as Message)}>
+              <FontAwesomeIcon icon={faPenToSquare} /> Edit prompt
             </button>
           )}
         </div>

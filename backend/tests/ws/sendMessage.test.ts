@@ -1213,6 +1213,31 @@ test.each(['end_turn', 'max_tokens'])('f4: persists stop reason %s without confl
   expect(assistantPut.researchDepth).toBe('brief')
 })
 
+// The client shows a notice and hands the prompt back for these (docs/adr/0075-filtered-responses-hand-the-prompt-back.md).
+test.each(['content_filtered', 'guardrail_intervened'])('a filtered stop (%s) with no content is persisted and reported', async (stopReason) => {
+  mockDynamo.getConnection.mockResolvedValue({ userSub: 'user-1', connectedAt: '' })
+  mockDynamo.getChat.mockResolvedValue({ PK: 'USER#user-1', SK: 'CHAT#c1', model: MODEL, systemPrompt: '', title: 'Existing' })
+  mockDynamo.listMessages.mockResolvedValue([])
+  mockDynamo.putMessage.mockResolvedValue(undefined)
+  mockDynamo.updateChatActiveLeaf.mockResolvedValue(undefined)
+
+  async function* fakeStream() {
+    yield { type: 'turn' as const, role: 'assistant' as const, content: [], turnIndex: 0, stopReason }
+    yield { type: 'stop' as const, stopReason }
+  }
+  mockBedrock.converseStream.mockReturnValue(fakeStream())
+
+  await buildHandler(mockPost)(makeEvent({ chatId: 'c1', content: 'Q', model: MODEL, systemPrompt: '' }))
+
+  const assistantPut = mockDynamo.putMessage.mock.calls
+    .map(c => c[0] as Record<string, unknown>)
+    .find(r => r.role === 'assistant')!
+  expect(assistantPut.blocks).toEqual([])
+  expect(assistantPut.stopReason).toBe(stopReason)
+  const frames = mockPost.mock.calls.map(c => JSON.parse(c[0].Data) as Record<string, unknown>)
+  expect(frames.find(f => f.type === 'done')).toMatchObject({ stopReason })
+})
+
 test('inc2: Bedrock replay uses buildActivePath (linear chat: same as flat history)', async () => {
   mockDynamo.getConnection.mockResolvedValue({ userSub: 'user-1', connectedAt: '' })
   mockDynamo.getChat.mockResolvedValue({ PK: 'USER#user-1', SK: 'CHAT#c1', model: MODEL, systemPrompt: '', title: 'Existing', activeLeafId: 'asst-prev' })
