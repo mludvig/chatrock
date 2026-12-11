@@ -235,8 +235,9 @@ const probes: Record<string, () => Promise<Outcome>> = {
   // question on the probed model.
   switch_from_tool_turn: async () => {
     const from = fromModel ?? modelId
-    const prompt = 'Think carefully about which tool fits, then get the temperature in Wellington right now.'
-    const first = await turn({ modelId: from, messages: [user(text(prompt))], tools: [WEATHER_TOOL], settings: { thinkingEffort: 'high' } })
+    // Reasoning is needed to pick the city, so the tool call usually carries thinking.
+    const prompt = 'Of the three largest cities in New Zealand by population, take the one that is the capital and get its temperature right now.'
+    const first = await turn({ modelId: from, messages: [user(text(prompt))], tools: [WEATHER_TOOL], settings: { thinkingEffort: 'max' } })
     const call = first.result.content.find(b => b.kind === 'tool_call')
     if (!call || call.kind !== 'tool_call') return { status: 'WEAK', detail: `${from} made no tool call` }
     const history: NeutralMessage[] = [
@@ -244,12 +245,13 @@ const probes: Record<string, () => Promise<Outcome>> = {
       { role: 'assistant', content: first.result.content },
       user({ kind: 'tool_result', callId: call.callId, name: call.name, entries: [{ kind: 'text', text: '{"tempC": 17}' }], isError: false }),
     ]
-    const answer = await turn({ modelId: from, messages: history, tools: [WEATHER_TOOL], settings: { thinkingEffort: 'high' } })
+    const answer = await turn({ modelId: from, messages: history, tools: [WEATHER_TOOL], settings: { thinkingEffort: 'max' } })
     const second = await turn({ tools: [WEATHER_TOOL], settings: { thinkingEffort: 'high' }, messages: [
       ...history, { role: 'assistant', content: answer.result.content }, user(text('What temperature did the tool report, plus 3? Number only.')),
     ] })
-    const thought = first.result.content.some(b => b.kind === 'thinking')
-    return pass(/20/.test(second.text), `from ${from} (tool call with thinking: ${thought ? 'yes' : 'no'}): "${short(second.text, 40)}" stop=${second.result.stopReason}`)
+    const reasoning = first.result.content.find(b => b.kind === 'thinking')
+    const kind = reasoning?.kind === 'thinking' ? (reasoning.opaque ? `${reasoning.opaque.provider}:${Object.keys(decodeOpaque<object>(reasoning.opaque)).join('+')}` : 'unsigned') : 'none'
+    return pass(/20/.test(second.text), `from ${from} (reasoning on the tool call: ${kind}): "${short(second.text, 40)}" stop=${second.result.stopReason}`)
   },
   once: async () => {
     const r = await provider.once({ modelId, systemPrompt: 'Reply with a three-word title.', messages: [user(text('A chat about baking sourdough bread at home.'))], maxTokens: 64 })

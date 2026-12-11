@@ -71,6 +71,24 @@ silently ignores an image is as broken as one that rejects it. For thinking leve
 `out=` across levels (it includes hidden reasoning tokens on Responses) and whether thinking
 text streams; an accepted level that changes nothing is not a real level.
 
+### Model switches
+
+A user can change a chat's model at any time, and `replaces` moves every stored chat of the
+retired model onto the new one. Stored reasoning is replayed to whichever model runs next:
+Converse sends any signed Claude thinking to any Claude model, Responses drops reasoning from
+another model (ADR 0052). Run `switch_from_plain,switch_from_tool_turn` in both directions:
+
+- `<new> --from <retired>`: every migrated chat takes this path.
+- `<new> --from <other>` for one other model on the same provider that returns
+  signed/encrypted reasoning (e.g. Opus for Converse, GPT-6.1 Sol for Responses), and one on
+  the other provider.
+- `<other> --from <new>` for the same models: users switch away from the new model too.
+
+`switch_from_tool_turn` reports the reasoning kind on the source's tool call; `none` or
+`unsigned` means signed-reasoning replay inside a tool round was not exercised, so re-run it.
+A failure here that the ADR 0070 recovery does not cover blocks the upgrade until the adapter
+handles it.
+
 Probes cost cents. If a probe fails because the probe itself is wrong, fix
 `probe-model.ts` and commit the fix with the upgrade — it is meant to improve each time.
 Add a probe when you hit a new gotcha so the next upgrade checks it automatically.
@@ -137,6 +155,7 @@ the spec for any role whose model changed. Finish with `graphify update .`.
 
 ## Report back
 
-Give the user: the probe table, the capability values chosen and why, any role-model
-changes made or proposed, surprises (things the card says that the probe contradicted, or
-vice versa), and test/e2e results — including anything that failed.
+Give the user: the probe table, the model-switch results (both directions), the capability
+values chosen and why, any role-model changes made or proposed, surprises (things the card
+says that the probe contradicted, or vice versa), and test/e2e results — including anything
+that failed.
