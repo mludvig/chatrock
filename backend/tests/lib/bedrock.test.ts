@@ -1396,7 +1396,7 @@ describe('converseOnce thinking-off field', () => {
   test.each([
     ['global.anthropic.claude-sonnet-5-5', { thinking: { type: 'between_tools' } }],
     ['global.anthropic.claude-opus-5-5', undefined],
-    ['global.anthropic.claude-fable-5-1', undefined],
+    ['global.anthropic.claude-fable-5-2', undefined],
     ['global.anthropic.claude-haiku-5-5', { thinking: { type: 'disabled' } }],
   ])('%s sends %j', async (modelId, expected) => {
     getMockSend().mockResolvedValueOnce(okOnce())

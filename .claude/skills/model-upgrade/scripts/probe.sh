@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Bundle probe-model.ts with the backend's esbuild and run it against the live Bedrock API,
 # using AWS_PROFILE/AWS_REGION from the repo's root .env.
-#   probe.sh <modelId> [--caps '<json>'] [--only name,name]
+#   probe.sh <modelId> [--caps '<json>'] [--only name,name] [--from <modelId>]
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../../../.." && pwd)"

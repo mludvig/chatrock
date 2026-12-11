@@ -15,7 +15,7 @@ export interface ModelCapabilities {
   // The Converse thinking.type sent to turn thinking off (effort 'off', one-shot calls). Omit ->
   // no thinking field at all. Each model takes a different one: Sonnet 5.5 rejects 'disabled'
   // and wants 'between_tools', Haiku 5.5 rejects 'between_tools' and still reasons when the
-  // field is omitted, and Opus 5.5/Fable 5.1 accept no off switch whatsoever.
+  // field is omitted, and Opus 5.5/Fable 5.2 accept no off switch whatsoever.
   thinkingOff?: 'disabled' | 'between_tools'
   // false -> the model rejects a forced toolChoice; a forced round offers only the forced tool
   // instead. Omit -> supported. See docs/adr/0058-forcing-a-tool-without-toolchoice.md.
@@ -57,10 +57,16 @@ export interface Model {
 // Global cross-region inference profiles — available in the deployment region
 // Verified via: aws bedrock list-inference-profiles --region $AWS_REGION --type-equals SYSTEM_DEFINED
 export const MODELS: Model[] = [
+  // Verified live Dec 2026: images (also inside a tool result), PDF/txt documents, cachePoints and
+  // adaptive thinking at every effort work; a forced toolChoice and both thinking off switches
+  // ('disabled', 'between_tools') are rejected. Unlike 5.1 it returns signed thinking, and replaying
+  // it works — except that a follow-up asking for what only its hidden thinking held stops with
+  // content_filtered and no content. Chats from Fable 5.1, Opus 5.5 (signed thinking) and GPT
+  // continue on it.
   {
-    id: 'global.anthropic.claude-fable-5-1',
-    name: 'Claude Fable 5.1',
-    replaces: ['global.anthropic.claude-fable-5'],
+    id: 'global.anthropic.claude-fable-5-2',
+    name: 'Claude Fable 5.2',
+    replaces: ['global.anthropic.claude-fable-5-1', 'global.anthropic.claude-fable-5'],
     capabilities: { provider: 'bedrock-converse', thinking: 'adaptive', forcedToolChoice: false, attachments: true, pdf: true, promptCaching: 'explicit', maxOutputTokens: 16000 },
   },
   {

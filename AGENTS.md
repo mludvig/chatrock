@@ -182,7 +182,7 @@ Read it before adding anything that streams, polls, or reconnects; it ends in a 
 ## Key gotchas
 
 - **Inference profiles**: models use `global.*` cross-region inference profiles (`global.anthropic.claude-opus-5-5` etc.), not direct model IDs. Verify with `aws bedrock list-inference-profiles --region $AWS_REGION --type-equals SYSTEM_DEFINED`.
-- **Thinking API**: adaptive thinking (`type=adaptive` + `output_config.effort`) is what the Claude models expect — not `type=enabled`/`budget_tokens`. Never send temperature/topP; current Claude models reject them. Forced `toolChoice` and thinking are mutually exclusive, so a forced round runs with thinking off — except on models marked `forcedToolChoice: false` (Sonnet 5.5, Opus 5.5, Fable 5.1), which reject a forced `toolChoice` outright and are instead offered only the forced tool, with no `toolChoice` (`docs/adr/0058-forcing-a-tool-without-toolchoice.md`).
+- **Thinking API**: adaptive thinking (`type=adaptive` + `output_config.effort`) is what the Claude models expect — not `type=enabled`/`budget_tokens`. Never send temperature/topP; current Claude models reject them. Forced `toolChoice` and thinking are mutually exclusive, so a forced round runs with thinking off — except on models marked `forcedToolChoice: false` (Sonnet 5.5, Opus 5.5, Fable 5.2), which reject a forced `toolChoice` outright and are instead offered only the forced tool, with no `toolChoice` (`docs/adr/0058-forcing-a-tool-without-toolchoice.md`).
 - **WS authorizer**: TTL caching (`authorizer_result_ttl_in_seconds`) is not valid for WebSocket APIs — omit it.
 - **`cd` in Bash**: avoid `cd` in commands; use `--prefix` or absolute paths to keep auto-approval working.
 - **Screenshots**: save to `.screenshots/YYYY-MM-DD-description.jpg`.

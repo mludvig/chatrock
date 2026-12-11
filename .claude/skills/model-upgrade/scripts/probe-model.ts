@@ -3,7 +3,7 @@
 // the app sends — not a hand-written approximation of them.
 //
 // Usage (via probe.sh, which bundles this with esbuild and loads the root .env):
-//   probe.sh <modelId> [--caps '<json>'] [--only name,name]
+//   probe.sh <modelId> [--caps '<json>'] [--only name,name] [--from <modelId>]
 //
 // --caps merges into the model's MODELS entry (or registers a temporary one if the id is
 // not in the registry yet), e.g. --caps '{"provider":"bedrock-converse","thinkingOff":"disabled"}'.
@@ -13,19 +13,22 @@ import { readFileSync } from 'fs'
 import path from 'path'
 import { MODELS, getCapabilities, type ModelCapabilities, type ThinkingEffort } from '../../../../backend/src/config/models'
 import { getProvider } from '../../../../backend/src/lib/llm/registry'
-import type { NeutralMessage, Block } from '../../../../backend/src/lib/llm/blocks'
+import { decodeOpaque, type NeutralMessage, type Block } from '../../../../backend/src/lib/llm/blocks'
 import type { ToolSpec } from '../../../../backend/src/lib/llm/toolSpec'
 import type { StreamChunk, TurnRequest, TurnResult } from '../../../../backend/src/lib/llm/types'
 
 const args = process.argv.slice(2)
 const modelId = args[0]
 if (!modelId || modelId.startsWith('--')) {
-  console.error("Usage: probe.sh <modelId> [--caps '<json>'] [--only name,name]")
+  console.error("Usage: probe.sh <modelId> [--caps '<json>'] [--only name,name] [--from <modelId>]")
   process.exit(2)
 }
 const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined }
 const capsOverride: Partial<ModelCapabilities> = JSON.parse(flag('--caps') ?? '{}')
 const only = flag('--only')?.split(',')
+// The model whose history the switch_from_* probes continue on <modelId>: a user changing a
+// chat's model. Defaults to the probed model itself.
+const fromModel = flag('--from')
 
 const existing = MODELS.find(m => m.id === modelId)
 if (existing) {
@@ -96,7 +99,8 @@ async function turn(over: Partial<TurnRequest> & { messages: NeutralMessage[] })
     modelId, systemPrompt: 'You are a terse assistant.', tools: [], cacheBoundaryIndex: -1,
     settings: { thinkingEffort: caps.thinking === 'none' ? undefined : 'low' }, ...over,
   }
-  const gen = provider.streamTurn({ ...req, messages: provider.sanitizeHistory(req.messages) })
+  const p = getProvider(req.modelId)
+  const gen = p.streamTurn({ ...req, messages: p.sanitizeHistory(req.messages) })
   const chunks: StreamChunk[] = []
   for (;;) {
     const r = await gen.next()
@@ -117,12 +121,12 @@ const usageStr = (r: TurnResult) => r.usage
   : 'no usage'
 
 // Asks for a tool call, then answers it with `entries`, returning the final answer turn.
-async function toolRoundTrip(tool: ToolSpec, prompt: string, entries: Extract<Block, { kind: 'tool_result' }>['entries']) {
-  const first = await turn({ messages: [user(text(prompt))], tools: [tool] })
+async function toolRoundTrip(tool: ToolSpec, prompt: string, entries: Extract<Block, { kind: 'tool_result' }>['entries'], settings?: TurnRequest['settings']) {
+  const first = await turn({ messages: [user(text(prompt))], tools: [tool], ...(settings ? { settings } : {}) })
   const call = first.result.content.find(b => b.kind === 'tool_call')
   if (!call || call.kind !== 'tool_call') return { first, final: undefined }
   const final = await turn({
-    tools: [tool],
+    tools: [tool], ...(settings ? { settings } : {}),
     messages: [
       user(text(prompt)),
       { role: 'assistant', content: first.result.content },
@@ -130,6 +134,17 @@ async function toolRoundTrip(tool: ToolSpec, prompt: string, entries: Extract<Bl
     ],
   })
   return { first, final }
+}
+
+const reasoningReplay = (effort: ThinkingEffort, question = 'Think of a number between 1 and 10, tell me only its parity.', followUp = 'Now tell me the number.') => async (): Promise<Outcome> => {
+  const q = user(text(question))
+  const first = await turn({ messages: [q], settings: { thinkingEffort: effort } })
+  const opaqueBlock = first.result.content.find(b => b.kind === 'thinking' && b.opaque)
+  const opaque = opaqueBlock?.kind === 'thinking' ? `${opaqueBlock.opaque!.provider}:${Object.keys(decodeOpaque<object>(opaqueBlock.opaque!)).join('+')}` : ''
+  const second = await turn({ messages: [q, { role: 'assistant', content: first.result.content }, user(text(followUp))], settings: { thinkingEffort: effort } })
+  // An accepted follow-up with no answer text is as broken as a rejected one.
+  const kinds = second.result.content.map(b => b.kind).join(',') || 'none'
+  return pass(/\d/.test(second.text), `follow-up accepted (stored reasoning opaque: ${opaque || 'no'}): "${short(second.text, 50)}" stop=${second.result.stopReason} blocks=${kinds} ${usageStr(second.result)}`)
 }
 
 const probes: Record<string, () => Promise<Outcome>> = {
@@ -154,6 +169,13 @@ const probes: Record<string, () => Promise<Outcome>> = {
     if (!final) return { status: 'WEAK', detail: `no tool call; said "${short(first.text)}"` }
     return pass(/17/.test(final.text), `"${short(final.text)}" (expect 17)`)
   },
+  // At high effort the tool call carries a thinking block that must be replayed with its result.
+  tool_roundtrip_thinking_high: async () => {
+    const { first, final } = await toolRoundTrip(WEATHER_TOOL, 'What is the temperature in Wellington right now? Use the tool.', [{ kind: 'text', text: '{"tempC": 17}' }], { thinkingEffort: 'high' })
+    if (!final) return { status: 'WEAK', detail: `no tool call; said "${short(first.text)}"` }
+    const thought = first.result.content.some(b => b.kind === 'thinking')
+    return pass(/17/.test(final.text), `"${short(final.text)}" stop=${final.result.stopReason} (thinking replayed: ${thought ? 'yes' : 'no'})`)
+  },
   tool_result_image: async () => {
     const { first, final } = await toolRoundTrip(SCREENSHOT_TOOL, 'Screenshot https://example.com and list every colour you can see in it, comma-separated.', [{ kind: 'text', text: 'Screenshot attached.' }, { kind: 'image', image: { format: 'png', source: { bytes: PNG } } }])
     if (!final) return { status: 'WEAK', detail: `no tool call; said "${short(first.text)}"` }
@@ -175,12 +197,17 @@ const probes: Record<string, () => Promise<Outcome>> = {
     // out= includes hidden reasoning tokens on Responses, so it rising with the level shows the dial works.
     return { status: 'PASS', detail: `accepted; thinking ${thought ? 'present' : 'absent'} (${r.thinking.length} chars) out=${r.result.usage?.outputTokens ?? '?'}` }
   }])),
-  reasoning_replay: async () => {
+  reasoning_replay: reasoningReplay('medium'),
+  reasoning_replay_high: reasoningReplay('high'),
+  reasoning_replay_arithmetic: reasoningReplay('high', 'What is 17 * 23? Answer only the number.', 'Now add 9 to it. Number only.'),
+  // The same follow-up with the first turn's reasoning stripped: tells a replay problem apart
+  // from one with the conversation itself.
+  followup_without_reasoning: async () => {
     const q = user(text('Think of a number between 1 and 10, tell me only its parity.'))
     const first = await turn({ messages: [q], settings: { thinkingEffort: 'medium' } })
-    const opaque = first.result.content.some(b => b.kind === 'thinking' && b.opaque)
-    const second = await turn({ messages: [q, { role: 'assistant', content: first.result.content }, user(text('Now tell me the number.'))], settings: { thinkingEffort: 'medium' } })
-    return { status: 'PASS', detail: `follow-up accepted (stored reasoning opaque: ${opaque ? 'yes' : 'no'}): "${short(second.text, 50)}"` }
+    const answerOnly = first.result.content.filter(b => b.kind !== 'thinking')
+    const second = await turn({ messages: [q, { role: 'assistant', content: answerOnly }, user(text('Now tell me the number.'))], settings: { thinkingEffort: 'medium' } })
+    return pass(/\d/.test(second.text), `"${short(second.text, 50)}" stop=${second.result.stopReason} first=${first.result.content.map(b => b.kind).join(',')}`)
   },
   caching: async () => {
     const messages = [user(text('Say OK.'))]
@@ -194,6 +221,35 @@ const probes: Record<string, () => Promise<Outcome>> = {
     const messages = [user(text('Say OK.'), { kind: 'document', document: { format: 'txt', name: 'secret.txt', source: { bytes: TXT } } }), { role: 'assistant' as const, content: [text('OK.')] }, user(text('Say OK again.'))]
     const r = await turn({ systemPrompt: LONG_SYSTEM, messages, cacheBoundaryIndex: 1 })
     return { status: 'PASS', detail: `accepted; ${usageStr(r.result)}` }
+  },
+  // A finished answer from --from (signed thinking included) continued on the probed model.
+  switch_from_plain: async () => {
+    const from = fromModel ?? modelId
+    const q = user(text('What is 17 * 23? Answer only the number.'))
+    const first = await turn({ modelId: from, messages: [q], settings: { thinkingEffort: 'high' } })
+    const second = await turn({ messages: [q, { role: 'assistant', content: first.result.content }, user(text('Now add 9 to it. Number only.'))], settings: { thinkingEffort: 'high' } })
+    const kinds = first.result.content.map(b => b.kind === 'thinking' && b.opaque ? `thinking[${b.opaque.provider}:${Object.keys(decodeOpaque<object>(b.opaque)).join('+')}]` : b.kind).join(',')
+    return pass(/400/.test(second.text), `from ${from} (${kinds}): "${short(second.text, 40)}" stop=${second.result.stopReason}`)
+  },
+  // A whole tool round from --from (thinking + tool call, tool result, answer), then a new
+  // question on the probed model.
+  switch_from_tool_turn: async () => {
+    const from = fromModel ?? modelId
+    const prompt = 'Think carefully about which tool fits, then get the temperature in Wellington right now.'
+    const first = await turn({ modelId: from, messages: [user(text(prompt))], tools: [WEATHER_TOOL], settings: { thinkingEffort: 'high' } })
+    const call = first.result.content.find(b => b.kind === 'tool_call')
+    if (!call || call.kind !== 'tool_call') return { status: 'WEAK', detail: `${from} made no tool call` }
+    const history: NeutralMessage[] = [
+      user(text(prompt)),
+      { role: 'assistant', content: first.result.content },
+      user({ kind: 'tool_result', callId: call.callId, name: call.name, entries: [{ kind: 'text', text: '{"tempC": 17}' }], isError: false }),
+    ]
+    const answer = await turn({ modelId: from, messages: history, tools: [WEATHER_TOOL], settings: { thinkingEffort: 'high' } })
+    const second = await turn({ tools: [WEATHER_TOOL], settings: { thinkingEffort: 'high' }, messages: [
+      ...history, { role: 'assistant', content: answer.result.content }, user(text('What temperature did the tool report, plus 3? Number only.')),
+    ] })
+    const thought = first.result.content.some(b => b.kind === 'thinking')
+    return pass(/20/.test(second.text), `from ${from} (tool call with thinking: ${thought ? 'yes' : 'no'}): "${short(second.text, 40)}" stop=${second.result.stopReason}`)
   },
   once: async () => {
     const r = await provider.once({ modelId, systemPrompt: 'Reply with a three-word title.', messages: [user(text('A chat about baking sourdough bread at home.'))], maxTokens: 64 })

@@ -37,7 +37,7 @@ is the operational version of those.
 ## 2. Probe
 
 ```bash
-.claude/skills/model-upgrade/scripts/probe.sh <modelId> [--caps '<json>'] [--only a,b]
+.claude/skills/model-upgrade/scripts/probe.sh <modelId> [--caps '<json>'] [--only a,b] [--from <modelId>]
 ```
 
 It bundles `scripts/probe-model.ts` with the backend's esbuild and calls
@@ -58,7 +58,10 @@ Probes, and the capability each one decides:
 | `tool_roundtrip` | tool calling at all |
 | `forced_tool`, `forced_tool_thinking_high` | `forcedToolChoice` (ADR 0058) |
 | `thinking_<level>` | `thinking` mode and `thinkingLevels`; on Converse also `thinkingOff` |
-| `reasoning_replay` | follow-up turns replaying this model's own reasoning (ADR 0052) |
+| `reasoning_replay`, `reasoning_replay_high`, `reasoning_replay_arithmetic` | follow-up turns replaying this model's own reasoning (ADR 0052); an empty answer is WEAK — check `stop=` |
+| `followup_without_reasoning` | the same follow-up with reasoning stripped, to tell a replay problem from a conversation problem |
+| `tool_roundtrip_thinking_high` | a tool round at high effort, where any thinking on the call is replayed with its result |
+| `switch_from_plain`, `switch_from_tool_turn` | a chat from `--from <modelId>` continued on this model (default: itself) |
 | `caching`, `caching_after_document` | `promptCaching`; cache read must be > 0 on the repeat call |
 
 Reading the results: `FAIL` is an API rejection — the capability is off or needs a different
