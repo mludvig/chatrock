@@ -31,16 +31,22 @@ body {
 $activity-bar-w: 48px;
 $header-h: 45px;
 
-// `--app-h` tracks visualViewport.height (see lib/viewportHeight.ts); `position: fixed` keeps
-// the layout pinned to the top of the visual viewport so a mobile keyboard can't scroll the
-// header off-screen. 100dvh is the fallback where visualViewport is unavailable.
+// Pins a fixed element from `$top` down to the bottom of the *visible* screen, so a mobile
+// on-screen keyboard can't cover or scroll it away. `--app-h` tracks visualViewport.height
+// (lib/viewportHeight.ts, docs/adr/0028-composer-owns-per-send-controls.md); 100dvh is the
+// fallback where visualViewport is unavailable. Use it for every full-height fixed element —
+// layout, overlays, drawers — rather than `inset: 0` or `bottom: 0`. Callers set left/right.
+@mixin fill-visible-height($top: 0px) {
+  position: fixed;
+  top: $top;
+  height: calc(var(--app-h, 100dvh) - #{$top});
+}
+
 .layout {
   display: grid;
   grid-template-columns: #{$activity-bar-w} var(--sidebar-w, #{$sidebar-w}) 1fr;
   grid-template-rows: #{$header-h} 1fr;
-  height: var(--app-h, 100dvh);
-  position: fixed;
-  top: 0;
+  @include fill-visible-height;
   left: 0;
   right: 0;
 }
@@ -1306,8 +1312,9 @@ $header-h: 45px;
 // to a full-width bottom sheet on mobile (see the $mobile media query below) so it
 // works the same whether it's reached from the header cog or a project's gear.
 .dialog-backdrop {
-  position: fixed;
-  inset: 0;
+  @include fill-visible-height;
+  left: 0;
+  right: 0;
   background: rgba(0,0,0,0.32);
   display: flex;
   align-items: center;
@@ -1974,9 +1981,7 @@ $mobile: 720px;
   // Activity bar + panel slide in together as a fixed drawer on mobile
   .activity-bar,
   .sidebar {
-    position: fixed;
-    top: #{$header-h};
-    bottom: 0;
+    @include fill-visible-height($header-h);
     z-index: 200;
     transition: transform 0.25s ease;
   }
@@ -2006,8 +2011,9 @@ $mobile: 720px;
 
   // Backdrop shown when sidebar is open
   .sidebar-backdrop {
-    position: fixed;
-    inset: 0;
+    @include fill-visible-height;
+    left: 0;
+    right: 0;
     background: rgba(0,0,0,0.35);
     z-index: 199;
     backdrop-filter: blur(1px);
