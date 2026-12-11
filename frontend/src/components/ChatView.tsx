@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faBars, faPaperPlane, faPlus, faSpinner, faStop, faXmark, faChevronUp, faChevronDown, faPaperclip, faFile, faToggleOn, faToggleOff, faFolderOpen, faEyeSlash, faTriangleExclamation, faGear, faRotate } from '@fortawesome/free-solid-svg-icons'
@@ -172,6 +172,13 @@ export default function ChatView({ models, defaultModel, onModelChange, onOpenSi
 
   const [input, setInput] = useState('')
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  // Size the composer to its text whenever the text changes, typed or set by Edit, a draft or a fork.
+  useLayoutEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`
+  }, [input])
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   interface PendingAttachment {
@@ -1997,9 +2004,6 @@ export default function ChatView({ models, defaultModel, onModelChange, onOpenSi
             onChange={e => {
               const value = e.target.value
               setInput(value)
-              const el = e.target
-              el.style.height = 'auto'
-              el.style.height = `${Math.min(el.scrollHeight, 160)}px`
               // Debounced rather than a useEffect on `input` — handleSend's own setInput('')
               // must not itself trigger a save that would immediately re-persist the draft
               // it just cleared.
