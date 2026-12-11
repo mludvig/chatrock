@@ -100,53 +100,6 @@ $header-h: 45px;
   &:hover { background: rgba($accent, 0.25); }
 }
 
-// ── Activity bar ─────────────────────────────────────────────────────────────
-.activity-bar {
-  grid-row: 2;
-  background: $surface;
-  border-right: 1px solid $border;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  width: #{$activity-bar-w};
-  flex-shrink: 0;
-}
-
-.activity-bar-top,
-.activity-bar-bottom {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 8px 0;
-}
-
-.activity-btn {
-  background: none;
-  border: none;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  color: $muted;
-  font-size: 16px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.12s, color 0.12s;
-
-  &:hover { background: $surface2; color: $text; }
-
-  &.active {
-    color: $accent;
-    background: $accent-light;
-  }
-
-  &--signout {
-    &:hover { color: $danger; background: rgba($danger, 0.07); }
-  }
-}
-
 .sidebar-header {
   display: flex;
   align-items: center;
@@ -1978,19 +1931,11 @@ $mobile: 720px;
 
   .sidebar-resizer { display: none; }
 
-  // Activity bar + panel slide in together as a fixed drawer on mobile
-  .activity-bar,
+  // The panel slides in as a fixed drawer on mobile
   .sidebar {
     @include fill-visible-height($header-h);
     z-index: 200;
     transition: transform 0.25s ease;
-  }
-
-  .activity-bar {
-    left: 0;
-    width: #{$activity-bar-w};
-    box-shadow: none; // panel provides the shadow
-    transform: translateX(-100%);
   }
 
   .sidebar {
@@ -2002,9 +1947,8 @@ $mobile: 720px;
     transform: translateX(calc(-100% - #{$activity-bar-w}));
   }
 
-  // Slide all three in when layout has .sidebar-open
+  // Slide the header and panel in when layout has .sidebar-open
   .sidebar-open .sidebar-global-header,
-  .sidebar-open .activity-bar,
   .sidebar-open .sidebar {
     transform: translateX(0);
   }
