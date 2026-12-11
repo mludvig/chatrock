@@ -13,7 +13,7 @@ import ChatView from './components/ChatView'
 import ProjectView from './components/ProjectView'
 import Toaster from './components/Toaster'
 import { sortByRecent } from './lib/sort'
-import { mergeFetchedChats } from './lib/chatList'
+import { mergeFetchedList } from './lib/fetchedList'
 import { isNetworkAuthError, needsInteractiveSignin, returnToState } from './lib/authRedirect'
 import './app.scss'
 
@@ -85,17 +85,20 @@ function AuthedApp() {
     let cancelled = false
     setLoading(true)
     setLoadError('')
-    // A chat created while this is in flight must survive the response — see
+    // A chat or project created while this is in flight must survive the response — see
     // docs/adr/0060-reconcile-fetched-chat-list-with-local-changes.md.
     const knownAtStart = new Set(useChatStore.getState().chats.map(c => c.chatId))
+    const projectsKnownAtStart = new Set(useChatStore.getState().projects.map(p => p.projectId))
     Promise.allSettled([api.listChats(), api.getPreferences(), api.listProjects()])
       .then(([chatsRes, prefsRes, projectsRes]) => {
         if (cancelled) return
         if (chatsRes.status === 'fulfilled') {
-          setChats(sortByRecent(mergeFetchedChats(chatsRes.value.chats, useChatStore.getState().chats, knownAtStart)))
+          setChats(sortByRecent(mergeFetchedList(chatsRes.value.chats, useChatStore.getState().chats, knownAtStart, c => c.chatId)))
         }
         if (prefsRes.status === 'fulfilled') setUserPreferences(prefsRes.value.preferences)
-        if (projectsRes.status === 'fulfilled') setProjects(projectsRes.value.projects)
+        if (projectsRes.status === 'fulfilled') {
+          setProjects(mergeFetchedList(projectsRes.value.projects, useChatStore.getState().projects, projectsKnownAtStart, p => p.projectId))
+        }
         const failed = [chatsRes, prefsRes, projectsRes].flatMap((result, index) =>
           result.status === 'rejected' ? [['chats', 'preferences', 'projects'][index]] : [])
         if (failed.length) setLoadError(`Could not refresh ${failed.join(', ')}. Your previously loaded data is still available.`)

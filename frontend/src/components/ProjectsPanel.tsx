@@ -5,6 +5,7 @@ import { useChatStore } from '../store/chatStore'
 import ItemMenu from './ItemMenu'
 import Dialog from './Dialog'
 import { lastActivity } from '../lib/sort'
+import { mergeFetchedList } from '../lib/fetchedList'
 
 export default function ProjectsPanel() {
   const navigate = useNavigate()
@@ -18,7 +19,11 @@ export default function ProjectsPanel() {
   const [deleteChats, setDeleteChats] = useState(true)
   useEffect(() => {
     let cancelled = false
-    api.listProjects().then(r => { if (!cancelled) setProjects(r.projects) }).catch(() => {})
+    // A project created while this is in flight must survive the response (lib/fetchedList.ts).
+    const knownAtStart = new Set(useChatStore.getState().projects.map(p => p.projectId))
+    api.listProjects().then(r => {
+      if (!cancelled) setProjects(mergeFetchedList(r.projects, useChatStore.getState().projects, knownAtStart, p => p.projectId))
+    }).catch(() => {})
     return () => { cancelled = true }
   }, [setProjects])
   useEffect(() => { if (newProjectTick) setCreating(true) }, [newProjectTick])

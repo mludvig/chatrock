@@ -10,7 +10,7 @@ App loads chats, preferences and projects whenever the access token changes, whi
 
 ## Decision
 
-`lib/chatList.ts` `mergeFetchedChats` snapshots the chatIds in the store when the request starts. A chat added locally since then is kept even if the response lacks it. A chat removed locally since then stays removed. Everything else follows the server, including drops of chats the server no longer has.
+`lib/fetchedList.ts` `mergeFetchedList` snapshots the ids in the store when the request starts. A chat added locally since then is kept even if the response lacks it. A chat removed locally since then stays removed. Everything else follows the server, including drops of chats the server no longer has. The helper takes the item's id as a function, and every list the store replaces from a fetch uses it: chats, and projects in both App and the Projects panel.
 
 ## Consequences
 
