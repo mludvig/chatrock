@@ -42,6 +42,14 @@ $header-h: 45px;
   height: calc(var(--app-h, 100dvh) - #{$top});
 }
 
+// Pins a fixed element `$offset` above the bottom of the *visible* screen (same --app-h as
+// above). A fixed element's `bottom: 100%` is the layout viewport's height, which a mobile
+// keyboard doesn't shrink, so the keyboard's height is subtracted back out.
+@mixin pin-above-visible-bottom($offset) {
+  position: fixed;
+  bottom: calc(100% - var(--app-h, 100dvh) + #{$offset});
+}
+
 .layout {
   display: grid;
   grid-template-columns: #{$activity-bar-w} var(--sidebar-w, #{$sidebar-w}) 1fr;
@@ -1815,8 +1823,7 @@ $header-h: 45px;
 
 // ── Toaster ───────────────────────────────────────────────────────────────────
 .toaster {
-  position: fixed;
-  bottom: 80px;
+  @include pin-above-visible-bottom(80px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 9999;
