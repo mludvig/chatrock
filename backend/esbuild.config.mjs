@@ -1,6 +1,6 @@
 import { build } from 'esbuild'
 import { mkdirSync, createWriteStream, existsSync } from 'fs'
-import archiver from 'archiver'
+import { ZipArchive } from 'archiver'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
@@ -53,7 +53,7 @@ for (const { name, entry } of handlers) {
   await new Promise((resolve, reject) => {
     const zipPath = path.join(distDir, `${name}.zip`)
     const output = createWriteStream(zipPath)
-    const archive = archiver('zip')
+    const archive = new ZipArchive()
     output.on('close', resolve)
     archive.on('error', reject)
     archive.pipe(output)

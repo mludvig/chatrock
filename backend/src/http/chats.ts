@@ -1,6 +1,6 @@
 import { chatDto, resolveChatModel } from '../lib/chatDto'
 import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyResultV2 } from 'aws-lambda'
-import { v4 as uuidv4 } from 'uuid'
+import { randomUUID } from 'node:crypto'
 import { newId } from '../lib/ids'
 import { listChats, getChat, putChat, deleteChatItem, updateChatTitle, updateChatSystemPrompt, updateChatModel, updateChatActiveLeaf, updateChatModelSettings, updateChatSensitive, updateChatEphemeral, buildChatKey, buildTurnKey, listMessages, batchPutMessages, batchDeleteMessages, getProject, updateChatProject, updateChatSummary, putSharePair, listChatShares, deleteSharePair, buildShareLookupKey, buildShareIndexKey } from '../lib/dynamo'
 import { converseOnce } from '../lib/bedrock'
@@ -124,7 +124,7 @@ export const handler = async (
     } catch (e) {
       return err(400, (e as Error).message)
     }
-    const fileId = uuidv4()
+    const fileId = randomUUID()
     const safeName = (filename as string).replace(/[/\\]/g, '-').replace(/\0/g, '').replace(/^\.+/, '_')
     const s3Key = `${s3KeyPrefix(sub, uploadChatId as string)}${fileId}/${safeName}`
     const uploadUrl = await presignPut(s3Key, contentType as string)
@@ -321,9 +321,9 @@ export const handler = async (
     const respMap = new Map<string, string>()   // old responseId → new responseId
     let seq = 0
     const cloned = path.map(r => {
-      const newMsgId = uuidv4()
+      const newMsgId = randomUUID()
       idMap.set(r.msgId, newMsgId)
-      if (!respMap.has(r.responseId)) respMap.set(r.responseId, uuidv4())
+      if (!respMap.has(r.responseId)) respMap.set(r.responseId, randomUUID())
       return {
         ...buildTurnKey(newChatId, r.createdAt, seq++, newMsgId),
         msgId: newMsgId,

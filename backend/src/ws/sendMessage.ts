@@ -1,7 +1,7 @@
 import { ApiGatewayManagementApiClient, PostToConnectionCommand } from '@aws-sdk/client-apigatewaymanagementapi'
 import { LambdaClient, InvokeCommand } from '@aws-sdk/client-lambda'
 import type { APIGatewayProxyResultV2, Context } from 'aws-lambda'
-import { v4 as uuidv4 } from 'uuid'
+import { randomUUID } from 'node:crypto'
 import { newId } from '../lib/ids'
 import type { Block, NeutralMessage } from '../lib/llm/blocks'
 import { getConnection, getChat, listMessages, putMessage, putMessagePair, updateChatTitle, updateChatActiveLeaf, recordChatSend, buildTurnKey, isStreamCancelled, clearStreamCancel, setChatStreaming, clearChatStreaming, claimChatStreaming, queueChatMessage, takePendingMessages, releaseChatStreaming, type QueuedMessage, getUserPrefs, listUserMemories, putUserMemory, deleteUserMemory, buildUserMemKey, getProject, listProjectMemories, putProjectMemory, deleteProjectMemory, buildProjectMemKey, updateChatSummary, listProjectFiles, listChats } from '../lib/dynamo'
@@ -215,7 +215,7 @@ const runSend = async (
   // its next tool boundary (or to run next); an edit, re-run or continue has nothing sensible
   // to queue into, so it's refused. A queue append fails only if the running turn ended in
   // between, which frees the marker for another claim. See docs/adr/0059-queued-user-messages-steer-a-running-turn.md.
-  const responseId = uuidv4()
+  const responseId = randomUUID()
   if (!isQueuedTurn) {
     let outcome: 'claimed' | 'queued' | 'busy' = 'busy'
     try {
@@ -521,7 +521,7 @@ const runSend = async (
         return { statusCode: 200, body: '' }
       }
     }
-    const userMsgId = uuidv4()
+    const userMsgId = randomUUID()
     const userTurnRow: TurnRow = {
       PK: `CHAT#${chatId}`,
       ...buildTurnKey(chatId, responseStartTs, seq, responseId) as { SK: string },
@@ -559,7 +559,7 @@ const runSend = async (
     const userTurnRows: TurnRow[] = []
     let userMsgId = ''
     for (const prompt of prompts) {
-      userMsgId = uuidv4()
+      userMsgId = randomUUID()
       const userTurnRow: TurnRow = {
         PK: `CHAT#${chatId}`,
         ...buildTurnKey(chatId, responseStartTs, seq, responseId) as { SK: string },
@@ -652,7 +652,7 @@ const runSend = async (
   // Called from both the cancel path and the error path so partial work is never discarded.
   const flushPartial = async () => {
     if (!partialText) return
-    const turnMsgId = uuidv4()
+    const turnMsgId = randomUUID()
     const turnTs = new Date().toISOString()
     await putMessage({
       ...buildTurnKey(chatId, responseStartTs, seq, turnMsgId),
@@ -690,7 +690,7 @@ const runSend = async (
     }
     const live: Block[] = []
     for (const m of messages) {
-      const msgId = uuidv4()
+      const msgId = randomUUID()
       const blocks = buildUserBlocks(m.content, (m.attachments ?? []) as unknown as AttachmentMeta[], makeTsBlock(new Date(m.sentAt)))
       const row: TurnRow = {
         ...buildTurnKey(chatId, responseStartTs, seq++, msgId) as { PK: string; SK: string },
@@ -778,7 +778,7 @@ const runSend = async (
           break
         case 'turn': {
           // Backend-only: persist one record per Converse turn (format C, tree-aware)
-          const turnMsgId = uuidv4()
+          const turnMsgId = randomUUID()
           const turnTs = new Date().toISOString()
           // Chain from the pending (not-yet-durable) assistant turn if one is awaiting its
           // pair, otherwise from the last durable turn: user → asst → tool-result → asst …
