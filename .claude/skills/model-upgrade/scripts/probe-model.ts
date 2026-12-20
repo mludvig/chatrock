@@ -30,19 +30,26 @@ const only = flag('--only')?.split(',')
 // chat's model. Defaults to the probed model itself.
 const fromModel = flag('--from')
 
-const existing = MODELS.find(m => m.id === modelId)
-if (existing) {
-  Object.assign(existing.capabilities, capsOverride)
-} else {
+// An unregistered id (the probed model, or a --from model not added yet) gets a temporary
+// entry; without one getCapabilities falls back to Converse with no thinking, which silently
+// runs the model through the wrong provider. --caps applies to the probed model only.
+function register(id: string, override: Partial<ModelCapabilities>) {
+  const existing = MODELS.find(m => m.id === id)
+  if (existing) {
+    Object.assign(existing.capabilities, override)
+    return
+  }
   MODELS.push({
-    id: modelId,
-    name: `probe:${modelId}`,
+    id,
+    name: `probe:${id}`,
     capabilities: {
       provider: 'bedrock-responses', thinking: 'effort', attachments: true, pdf: true,
-      promptCaching: 'explicit', maxOutputTokens: 16000, ...capsOverride,
+      promptCaching: 'explicit', maxOutputTokens: 16000, ...override,
     } as ModelCapabilities,
   })
 }
+register(modelId, capsOverride)
+if (fromModel) register(fromModel, {})
 const caps = getCapabilities(modelId)
 const provider = getProvider(modelId)
 

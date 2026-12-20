@@ -97,14 +97,15 @@ export const MODELS: Model[] = [
   // Always reasons (no 'off' level) — thinkingLevels omits it.
   // Verified live Oct 2026: reasoning.summary 'auto' streams a summary on all
   // four GPT models ('detailed' is barely longer); one reasoning item may carry several summary parts.
-  // GPT-6.2 verified live Dec 2026 (Sol and Astra; there is no 6.2 Terra/Luna): images (also inside a
-  // tool result), PDF and txt documents, tools, forced tool_choice with and without reasoning,
-  // own-reasoning replay and every effort level work; 'none' is rejected. Unlike 6.1 Sol and 6 Astra,
-  // automatic prompt caching reports no cached tokens on a repeated 4k-token prompt, and
-  // encrypted_content is rarely returned, so reasoning seldom carries over between turns.
+  // GPT-6.3 Astra verified live Dec 2026: images (also inside a tool result), PDF and txt documents,
+  // tools, forced tool_choice with and without reasoning, own-reasoning replay and every effort level
+  // work; 'none' is rejected. It returns encrypted_content, and chats switch to and from 6.2/6 Astra,
+  // 6.1 Sol and Opus 5.5 with it replayed. Unlike 6.1 Sol and 6 Astra, automatic prompt caching
+  // reports no cached tokens on a repeated 4k-token prompt.
   {
-    id: 'global.openai.gpt-6.2-astra',
-    name: 'GPT-6.2 Astra',
+    id: 'global.openai.gpt-6.3-astra',
+    name: 'GPT-6.3 Astra',
+    replaces: ['global.openai.gpt-6.2-astra'],
     capabilities: {
       provider: 'bedrock-responses',
       thinking: 'effort', thinkingLevels: ['low', 'medium', 'high', 'max'],
@@ -123,6 +124,8 @@ export const MODELS: Model[] = [
       maxOutputTokens: 16000,
     },
   },
+  // GPT-6.2 Sol verified live Dec 2026: the same as 6.3 Astra, caching included, except that
+  // encrypted_content is rarely returned, so reasoning seldom carries over between turns.
   {
     id: 'global.openai.gpt-6.2-sol',
     name: 'GPT-6.2 Sol',
