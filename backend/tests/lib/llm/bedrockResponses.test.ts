@@ -73,10 +73,9 @@ describe('bedrockResponses.streamTurn', () => {
       usage: { inputTokens: 20, outputTokens: 5 },
     })
 
-    // instructions/store:false/stream:true are always sent
+    // store:false/stream:true are always sent
     const params = mockCreate.mock.calls[0][0]
     expect(params.model).toBe('global.openai.gpt-6.1-terra')
-    expect(params.instructions).toBe('be helpful')
     expect(params.store).toBe(false)
     expect(params.stream).toBe(true)
   })
@@ -364,6 +363,44 @@ describe('bedrockResponses PDF support', () => {
     await drain(bedrockResponsesProvider.streamTurn({ modelId: 'global.openai.gpt-6.1-sol', systemPrompt: '', messages, tools: [], settings: {}, cacheBoundaryIndex: -1 }))
 
     expect(sentParts()).toContainEqual(expect.objectContaining({ type: 'input_file', filename: 'report.pdf' }))
+  })
+})
+
+describe('bedrockResponses prompt caching', () => {
+  const completed = {
+    status: 'completed', output_text: 'ok',
+    output: [{ type: 'message', id: 'm1', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: 'ok', annotations: [] }] }],
+    usage: { input_tokens: 1, input_tokens_details: { cached_tokens: 0 }, output_tokens: 1, output_tokens_details: {}, total_tokens: 2 },
+  }
+  const BP = { prompt_cache_breakpoint: { mode: 'explicit' } }
+  const messages: NeutralMessage[] = [{ role: 'user', content: [{ kind: 'text', text: 'hi' }] }]
+  const NO_CACHE_MODEL = 'test.responses-no-cache'
+  beforeAll(() => {
+    MODELS.push({ id: NO_CACHE_MODEL, name: 'No cache', capabilities: { provider: 'bedrock-responses', thinking: 'effort', attachments: true, pdf: true, promptCaching: 'none' } })
+  })
+  afterAll(() => { MODELS.splice(MODELS.findIndex(m => m.id === NO_CACHE_MODEL), 1) })
+  beforeEach(() => { mockCreate.mockResolvedValue(fakeStream([{ type: 'response.completed', response: completed }])) })
+
+  test('a caching model gets the system prompt as a breakpointed developer message and a breakpoint at the boundary', async () => {
+    await drain(bedrockResponsesProvider.streamTurn({ modelId: 'global.openai.gpt-6.3-astra', systemPrompt: 'be helpful', messages, tools: [], settings: {}, cacheBoundaryIndex: 0 }))
+    const params = mockCreate.mock.calls[0][0]
+    expect(params.instructions).toBeUndefined()
+    expect(params.input).toEqual([
+      { role: 'developer', content: [{ type: 'input_text', text: 'be helpful', ...BP }] },
+      { role: 'user', content: [{ type: 'input_text', text: 'hi', ...BP }] },
+    ])
+  })
+
+  test('an empty system prompt adds no developer message', async () => {
+    await drain(bedrockResponsesProvider.streamTurn({ modelId: 'global.openai.gpt-6.3-astra', systemPrompt: '', messages, tools: [], settings: {}, cacheBoundaryIndex: 0 }))
+    expect(mockCreate.mock.calls[0][0].input).toEqual([{ role: 'user', content: [{ type: 'input_text', text: 'hi', ...BP }] }])
+  })
+
+  test('a model without caching keeps the system prompt in instructions and gets no breakpoints', async () => {
+    await drain(bedrockResponsesProvider.streamTurn({ modelId: NO_CACHE_MODEL, systemPrompt: 'be helpful', messages, tools: [], settings: {}, cacheBoundaryIndex: 0 }))
+    const params = mockCreate.mock.calls[0][0]
+    expect(params.instructions).toBe('be helpful')
+    expect(params.input).toEqual([{ role: 'user', content: [{ type: 'input_text', text: 'hi' }] }])
   })
 })
 

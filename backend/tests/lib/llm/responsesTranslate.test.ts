@@ -263,3 +263,51 @@ describe('responsesTranslate: round-trip (toNeutral then fromNeutralMessages)', 
     ])
   })
 })
+
+describe('responsesTranslate: cache breakpoint at cacheBoundaryIndex', () => {
+  const BP = { prompt_cache_breakpoint: { mode: 'explicit' } }
+  const hasBreakpoint = (items: unknown) => JSON.stringify(items).includes('prompt_cache_breakpoint')
+
+  test('marks the last input_text of the boundary user message only', () => {
+    const messages: NeutralMessage[] = [
+      { role: 'user', content: [{ kind: 'text', text: 'first' }] },
+      { role: 'assistant', content: [{ kind: 'text', text: 'reply' }] },
+      { role: 'user', content: [{ kind: 'text', text: 'a' }, { kind: 'text', text: 'b' }] },
+    ]
+    const items = fromNeutralMessages(messages, M, 2)
+    expect(items[2]).toEqual({ role: 'user', content: [{ type: 'input_text', text: 'a' }, { type: 'input_text', text: 'b', ...BP }] })
+    expect(hasBreakpoint(items.slice(0, 2))).toBe(false)
+  })
+
+  test('a text-only tool result at the boundary is sent as an input_text list carrying the breakpoint', () => {
+    const messages: NeutralMessage[] = [
+      { role: 'user', content: [{ kind: 'text', text: 'weather?' }] },
+      { role: 'assistant', content: [{ kind: 'tool_call', callId: 'c1', name: 'get_weather', input: { city: 'X' } }] },
+      { role: 'user', content: [{ kind: 'tool_result', callId: 'c1', name: 'get_weather', isError: false, entries: [{ kind: 'text', text: '{"tempC":17}' }] }] },
+    ]
+    const items = fromNeutralMessages(messages, M, 2)
+    expect(items[2]).toEqual({ type: 'function_call_output', call_id: 'c1', output: [{ type: 'input_text', text: '{"tempC":17}', ...BP }] })
+    expect(hasBreakpoint(items.slice(0, 2))).toBe(false)
+  })
+
+  test('a text-only tool result away from the boundary keeps its plain string output', () => {
+    const messages: NeutralMessage[] = [
+      { role: 'user', content: [{ kind: 'tool_result', callId: 'c1', name: 't', isError: false, entries: [{ kind: 'text', text: 'out' }] }] },
+      { role: 'user', content: [{ kind: 'text', text: 'next' }] },
+    ]
+    expect(fromNeutralMessages(messages, M, 1)[0]).toEqual({ type: 'function_call_output', call_id: 'c1', output: 'out' })
+  })
+
+  test('a boundary message with no text part gets no breakpoint', () => {
+    const messages: NeutralMessage[] = [
+      { role: 'user', content: [{ kind: 'image', image: { format: 'png', source: { bytes: new Uint8Array([1]) } } }] },
+    ]
+    expect(hasBreakpoint(fromNeutralMessages(messages, M, 0))).toBe(false)
+  })
+
+  test('no cacheBoundaryIndex, or -1, places no breakpoint', () => {
+    const messages: NeutralMessage[] = [{ role: 'user', content: [{ kind: 'text', text: 'hi' }] }]
+    expect(hasBreakpoint(fromNeutralMessages(messages, M))).toBe(false)
+    expect(hasBreakpoint(fromNeutralMessages(messages, M, -1))).toBe(false)
+  })
+})

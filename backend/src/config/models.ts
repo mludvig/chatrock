@@ -100,8 +100,8 @@ export const MODELS: Model[] = [
   // GPT-6.3 Astra verified live Dec 2026: images (also inside a tool result), PDF and txt documents,
   // tools, forced tool_choice with and without reasoning, own-reasoning replay and every effort level
   // work; 'none' is rejected. It returns encrypted_content, and chats switch to and from 6.2/6 Astra,
-  // 6.1 Sol and Opus 5.5 with it replayed. Unlike 6.1 Sol, automatic prompt caching reports no
-  // cached tokens on a repeated 4k-token prompt.
+  // 6.1 Sol and Opus 5.5 with it replayed. It caches only at an explicit prompt_cache_breakpoint
+  // and leaves `instructions` out of the cached prefix (docs/adr/0076-explicit-prompt-cache-breakpoints-on-the-responses-api.md).
   {
     id: 'global.openai.gpt-6.3-astra',
     name: 'GPT-6.3 Astra',

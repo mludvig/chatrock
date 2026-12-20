@@ -104,10 +104,37 @@ function toolResultOutput(entries: NeutralToolResultEntry[]): string | ResponseF
       : { type: 'input_image' as const, detail: 'auto' as const, image_url: mediaSourceToDataUrl(e.image.source, `image/${e.image.format}`) })
 }
 
-export function fromNeutralMessages(messages: NeutralMessage[], modelId: string): ResponseInputItem[] {
+// Explicit prompt-cache breakpoint: GPT-6.2 Sol and 6.3 Astra cache nothing without one.
+// See docs/adr/0076-explicit-prompt-cache-breakpoints-on-the-responses-api.md.
+export const CACHE_BREAKPOINT = { prompt_cache_breakpoint: { mode: 'explicit' } } as const
+
+// Put a breakpoint on the last input_text in out[from..]: a user message's text, or a tool
+// result's output (a plain-string output becomes a one-part input_text list to carry it).
+// GPT-6.x accepts breakpoints on input_text only, so a range with no text gets none.
+function markCacheBoundary(out: ResponseInputItem[], from: number): void {
+  for (let i = out.length - 1; i >= from; i--) {
+    const item = out[i] as { role?: string; type?: string; content?: unknown; output?: unknown }
+    if (item.type === 'function_call_output' && typeof item.output === 'string') {
+      item.output = [{ type: 'input_text', text: item.output, ...CACHE_BREAKPOINT }]
+      return
+    }
+    const parts = item.type === 'function_call_output' ? item.output : item.role === 'user' ? item.content : undefined
+    if (!Array.isArray(parts)) continue
+    for (let j = parts.length - 1; j >= 0; j--) {
+      if (parts[j].type !== 'input_text') continue
+      parts[j] = { ...parts[j], ...CACHE_BREAKPOINT }
+      return
+    }
+  }
+}
+
+/** `cacheBoundaryIndex`: the message whose last text carries a cache breakpoint; -1 or
+ *  omitted for none. */
+export function fromNeutralMessages(messages: NeutralMessage[], modelId: string, cacheBoundaryIndex = -1): ResponseInputItem[] {
   const out: ResponseInputItem[] = []
 
-  for (const msg of messages) {
+  for (const [msgIndex, msg] of messages.entries()) {
+    const msgStart = out.length
     let pending: ResponseInputContent[] = []
     const flush = () => {
       if (pending.length === 0) return
@@ -163,6 +190,7 @@ export function fromNeutralMessages(messages: NeutralMessage[], modelId: string)
       }
     }
     flush()
+    if (msgIndex === cacheBoundaryIndex) markCacheBoundary(out, msgStart)
   }
 
   return out

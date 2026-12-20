@@ -223,6 +223,20 @@ const probes: Record<string, () => Promise<Outcome>> = {
     const hit = (b.result.usage?.cacheReadInputTokens ?? 0) > 0
     return pass(hit, `1st: ${usageStr(a.result)} | 2nd: ${usageStr(b.result)}`)
   },
+  // Mid agentic loop the cache boundary is a tool result. The system prompt is too short to
+  // cache by itself, so a read on the repeat must come from the breakpoint at the boundary.
+  caching_tool_round: async () => {
+    const callId = 'call_probe_1'
+    const messages: NeutralMessage[] = [
+      user(text(`${LONG_SYSTEM}\nWhat is the weather in Wellington?`)),
+      { role: 'assistant', content: [{ kind: 'tool_call', callId, name: WEATHER_TOOL.name, input: { city: 'Wellington' } }] },
+      user({ kind: 'tool_result', callId, name: WEATHER_TOOL.name, entries: [{ kind: 'text', text: '{"tempC": 17}' }], isError: false }),
+    ]
+    const a = await turn({ messages, tools: [WEATHER_TOOL], cacheBoundaryIndex: 2 })
+    const b = await turn({ messages, tools: [WEATHER_TOOL], cacheBoundaryIndex: 2 })
+    const hit = (b.result.usage?.cacheReadInputTokens ?? 0) > 0
+    return pass(hit, `1st: ${usageStr(a.result)} | 2nd: ${usageStr(b.result)}`)
+  },
   // A cache marker right after a document was once a hard ValidationException on Converse.
   caching_after_document: async () => {
     const messages = [user(text('Say OK.'), { kind: 'document', document: { format: 'txt', name: 'secret.txt', source: { bytes: TXT } } }), { role: 'assistant' as const, content: [text('OK.')] }, user(text('Say OK again.'))]

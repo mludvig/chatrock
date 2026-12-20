@@ -17,7 +17,7 @@ import { ensureBedrockAuth, bedrockRegion } from '../../bedrockAuth'
 import type { StreamChunk, TurnRequest, TurnResult, OnceRequest, OnceResult, ChatProvider, TokenUsage } from '../types'
 import type { ToolSpec } from '../toolSpec'
 import type { Block, NeutralMessage } from '../blocks'
-import { toNeutral, fromNeutralMessages } from './responsesTranslate'
+import { toNeutral, fromNeutralMessages, CACHE_BREAKPOINT } from './responsesTranslate'
 
 // Reasoning continuity needs `include:['reasoning.encrypted_content']`, since
 // store:false means the server keeps nothing. That payload can run large on a
@@ -149,13 +149,20 @@ async function* streamTurn(req: TurnRequest): AsyncGenerator<StreamChunk, TurnRe
   const caps = getCapabilities(req.modelId)
   const client = await getClient()
 
-  const input: ResponseInputItem[] = fromNeutralMessages(adaptDocuments(req.messages, { pdf: caps.pdf, inlineText: false }), req.modelId)
+  // With caching on, the system prompt goes in a breakpointed developer message instead of
+  // `instructions`, which GPT-6.2 Sol and 6.3 Astra leave out of the cached prefix.
+  // See docs/adr/0076-explicit-prompt-cache-breakpoints-on-the-responses-api.md.
+  const caching = caps.promptCaching !== 'none'
+  const history = fromNeutralMessages(adaptDocuments(req.messages, { pdf: caps.pdf, inlineText: false }), req.modelId, caching ? req.cacheBoundaryIndex : -1)
+  const input: ResponseInputItem[] = caching && req.systemPrompt
+    ? [{ role: 'developer', content: [{ type: 'input_text', text: req.systemPrompt, ...CACHE_BREAKPOINT }] } as ResponseInputItem, ...history]
+    : history
   const tools = req.tools.map(toResponsesTool)
 
   const create = (input: ResponseInputItem[]) => client.responses.create({
     model: req.modelId,
     input,
-    instructions: req.systemPrompt || undefined,
+    instructions: caching ? undefined : req.systemPrompt || undefined,
     stream: true,
     store: false,
     max_output_tokens: caps.maxOutputTokens ?? 16000,

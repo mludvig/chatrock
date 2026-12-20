@@ -62,7 +62,7 @@ Probes, and the capability each one decides:
 | `followup_without_reasoning` | the same follow-up with reasoning stripped, to tell a replay problem from a conversation problem |
 | `tool_roundtrip_thinking_high` | a tool round at high effort, where any thinking on the call is replayed with its result |
 | `switch_from_plain`, `switch_from_tool_turn` | a chat from `--from <modelId>` continued on this model (default: itself) |
-| `caching`, `caching_after_document` | `promptCaching`; cache read must be > 0 on the repeat call |
+| `caching`, `caching_tool_round`, `caching_after_document` | `promptCaching`; cache read must be > 0 on the repeat call (`caching_tool_round`: from the breakpoint on a tool result, mid agentic loop) |
 
 Reading the results: `FAIL` is an API rejection — the capability is off or needs a different
 value. `WEAK` means the call was accepted but the answer missed the expected content — look
