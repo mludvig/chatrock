@@ -100,23 +100,12 @@ export const MODELS: Model[] = [
   // GPT-6.3 Astra verified live Dec 2026: images (also inside a tool result), PDF and txt documents,
   // tools, forced tool_choice with and without reasoning, own-reasoning replay and every effort level
   // work; 'none' is rejected. It returns encrypted_content, and chats switch to and from 6.2/6 Astra,
-  // 6.1 Sol and Opus 5.5 with it replayed. Unlike 6.1 Sol and 6 Astra, automatic prompt caching
-  // reports no cached tokens on a repeated 4k-token prompt.
+  // 6.1 Sol and Opus 5.5 with it replayed. Unlike 6.1 Sol, automatic prompt caching reports no
+  // cached tokens on a repeated 4k-token prompt.
   {
     id: 'global.openai.gpt-6.3-astra',
     name: 'GPT-6.3 Astra',
-    replaces: ['global.openai.gpt-6.2-astra'],
-    capabilities: {
-      provider: 'bedrock-responses',
-      thinking: 'effort', thinkingLevels: ['low', 'medium', 'high', 'max'],
-      attachments: true, pdf: true, promptCaching: 'explicit',
-      maxOutputTokens: 16000,
-    },
-  },
-  {
-    id: 'global.openai.gpt-6-astra',
-    name: 'GPT-6 Astra',
-    replaces: ['openai.gpt-6-astra'],
+    replaces: ['global.openai.gpt-6.2-astra', 'global.openai.gpt-6-astra', 'openai.gpt-6-astra'],
     capabilities: {
       provider: 'bedrock-responses',
       thinking: 'effort', thinkingLevels: ['low', 'medium', 'high', 'max'],

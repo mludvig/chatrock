@@ -266,13 +266,13 @@ test('updateChatSummary is a no-op (no ddb call) when neither field is provided'
 
 test('recordChatSend sets lastMessageAt, model and modelSettings', async () => {
   mockSend.mockResolvedValueOnce({})
-  await recordChatSend('sub1', 'chat1', 'global.openai.gpt-6-astra', { thinkingEffort: 'medium' })
+  await recordChatSend('sub1', 'chat1', 'global.openai.gpt-6.3-astra', { thinkingEffort: 'medium' })
 
   const call = mockSend.mock.calls[0][0]
   expect(call).toBeInstanceOf(UpdateCommand)
   expect(call.input.Key).toEqual({ PK: 'USER#sub1', SK: 'CHAT#chat1' })
   expect(call.input.UpdateExpression).toBe('SET lastMessageAt = :t, #m = :m, modelSettings = :ms')
-  expect(call.input.ExpressionAttributeValues[':m']).toBe('global.openai.gpt-6-astra')
+  expect(call.input.ExpressionAttributeValues[':m']).toBe('global.openai.gpt-6.3-astra')
   expect(call.input.ExpressionAttributeValues[':ms']).toEqual({ thinkingEffort: 'medium' })
   expect(() => new Date(call.input.ExpressionAttributeValues[':t']).toISOString()).not.toThrow()
 })
