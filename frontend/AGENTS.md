@@ -97,7 +97,7 @@ revealed in the list filter. The backend independently enforces isolation.
 Search does not create a chat. Results link to the chat or specific project file.
 The scope selects Everywhere or a project. File fetch failures and the 100 visible
 result limit are explicit. "Ask AI to search by meaning" uses `pendingSearch` and
-the existing forced `search_history` tool flow in a new conversation.
+the steered `search_history` Search turn in a new conversation.
 
 `ItemMenu` supplies consistent, touch-accessible native details triggers with menu
 content positioned in a body portal to avoid clipping by the lists. `Dialog`

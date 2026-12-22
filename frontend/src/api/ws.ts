@@ -200,7 +200,7 @@ export function sendMessage(payload: {
   parentId?: string | null
   continue?: boolean
   attachments?: WSAttachment[]
-  // Explicit Search entry (header search box) — forces the search_history tool on this turn.
+  // Explicit Search entry (header search box) — steers this turn to the search_history tool.
   // See backend/src/ws/sendMessage.ts's WS payload contract.
   search?: { scope: 'project' | 'global' }
 }) {

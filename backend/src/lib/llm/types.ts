@@ -80,7 +80,7 @@ export interface LlmCallContext {
 //
 // Every model dispatches through one of these (see registry.ts). loop.ts contains
 // no provider-specific reasoning at all — everything vendor-specific (cachePoints,
-// inference params, toolChoice quirks) lives inside the adapter's streamTurn.
+// inference params) lives inside the adapter's streamTurn.
 
 export interface TurnRequest {
   modelId: string
@@ -93,9 +93,6 @@ export interface TurnRequest {
   // ONE cache marker at/after it. -1 = nothing stable yet (e.g. a brand new chat).
   cacheBoundaryIndex: number
   abortSignal?: AbortSignal
-  // Set only on the first round of a forced/explicit Search turn — the adapter should
-  // force tool choice to this tool name for this call only.
-  forceToolName?: string
 }
 
 export interface OnceRequest {

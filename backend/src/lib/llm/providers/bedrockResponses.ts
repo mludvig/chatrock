@@ -166,7 +166,7 @@ async function* streamTurn(req: TurnRequest): AsyncGenerator<StreamChunk, TurnRe
     stream: true,
     store: false,
     max_output_tokens: caps.maxOutputTokens ?? 16000,
-    ...(tools.length > 0 ? { tools, ...(req.forceToolName ? { tool_choice: { type: 'function' as const, name: req.forceToolName } } : {}) } : {}),
+    ...(tools.length > 0 ? { tools } : {}),
     ...buildReasoningParams(caps, req.settings),
   }, ...(req.abortSignal ? [{ signal: req.abortSignal }] : []))
 

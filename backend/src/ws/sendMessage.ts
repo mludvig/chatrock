@@ -7,6 +7,7 @@ import type { Block, NeutralMessage } from '../lib/llm/blocks'
 import { getConnection, getChat, listMessages, putMessage, putMessagePair, updateChatTitle, updateChatActiveLeaf, recordChatSend, buildTurnKey, isStreamCancelled, clearStreamCancel, setChatStreaming, clearChatStreaming, claimChatStreaming, queueChatMessage, takePendingMessages, releaseChatStreaming, type QueuedMessage, getUserPrefs, listUserMemories, putUserMemory, deleteUserMemory, buildUserMemKey, getProject, listProjectMemories, putProjectMemory, deleteProjectMemory, buildProjectMemKey, updateChatSummary, listProjectFiles, listChats } from '../lib/dynamo'
 import { converseStream, type TokenUsage } from '../lib/bedrock'
 import type { ToolContext } from '../lib/tools'
+import { SEARCH_TURN_INSTRUCTION } from '../lib/search'
 import { buildActivePath, resolveResponseLeaf, type TurnRow } from '../lib/tree'
 import { currentModelId, getCapabilities, supportedEffort, type ModelSettings } from '../config/models'
 import { hydrateBlocks, buildUserBlocks, type AttachmentMeta } from '../lib/attachments'
@@ -115,8 +116,8 @@ const runSend = async (
     parentId?: string | null
     attachments?: AttachmentMeta[]
     continue?: boolean
-    // Explicit Search entry (header search box) — see lib/search.ts. Forces the search_history
-    // tool on this turn's first round; scope is server-trusted, never re-derived from the model.
+    // Explicit Search entry (header search box) — see lib/search.ts. Steers the model to the
+    // search_history tool; scope is server-trusted, never re-derived from the model.
     // 'project' falls back to global behaviour if this chat has no projectId.
     search?: { scope: 'project' | 'global' }
   }
@@ -718,12 +719,18 @@ const runSend = async (
   let errorMessage = ''
   let released = false
 
+  // A Search turn steers the model to search_history in the live user turn; the stored turn is untouched.
+  // See docs/adr/0077-steering-search-turns-instead-of-forcing-the-tool.md.
+  const last = bedrockMessages.at(-1)
+  if (search && last?.role === 'user') {
+    bedrockMessages = [...bedrockMessages.slice(0, -1), { ...last, content: [...last.content, { kind: 'text', text: SEARCH_TURN_INSTRUCTION }] }]
+  }
+
   try {
     for await (const chunk of converseStream(model, effectiveSystemPrompt, bedrockMessages, {
       settings: effectiveModelSettings,
       ctx: toolCtx,
       abortSignal: abortController.signal,
-      forceToolName: search ? 'search_history' : undefined,
       call: { purpose: 'chat', sub, chatId, projectId: chat?.projectId },
       deadlineAt,
       takeUserMessages,

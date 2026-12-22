@@ -4,6 +4,7 @@ import * as bedrock from '../../src/lib/bedrock'
 import * as memoryLib from '../../src/lib/memory'
 import * as enrichmentLib from '../../src/lib/enrichment'
 import * as projectFilesMod from '../../src/lib/projectFiles'
+import { SEARCH_TURN_INSTRUCTION } from '../../src/lib/search'
 
 jest.mock('../../src/lib/attachments', () => {
   const attachmentBlock = jest.fn().mockReturnValue({ kind: 'image', image: { format: 'png', source: { s3Uri: 's3://bucket/key.png' } } })
@@ -2577,9 +2578,9 @@ describe('project chat enrichment', () => {
   })
 })
 
-// ── Search: explicit/forced search_history turn ─────────────────────────────────
+// ── Search: explicit search_history turn ─────────────────────────────────
 
-describe('Search (forced search_history turn)', () => {
+describe('Search (steered search_history turn)', () => {
   async function* simpleSearchStream() {
     yield { type: 'delta' as const, text: 'No relevant past chats or files found.' }
     yield { type: 'usage' as const, usage: { inputTokens: 10, outputTokens: 5 } }
@@ -2587,7 +2588,8 @@ describe('Search (forced search_history turn)', () => {
     yield { type: 'stop' as const, stopReason: 'end_turn' }
   }
 
-  test('body.search.scope sets toolCtx.searchScope and forces search_history as the 7th converseStream arg', async () => {
+  // See docs/adr/0077-steering-search-turns-instead-of-forcing-the-tool.md.
+  test('body.search.scope sets toolCtx.searchScope and steers the model to search_history in the live user turn only', async () => {
     mockDynamo.getConnection.mockResolvedValue({ userSub: 'user-1', connectedAt: '' })
     mockDynamo.getChat.mockResolvedValue({ PK: 'USER#user-1', SK: 'CHAT#c1', model: MODEL, systemPrompt: '', title: 'New Chat' })
     mockDynamo.listMessages.mockResolvedValue([])
@@ -2600,10 +2602,15 @@ describe('Search (forced search_history turn)', () => {
 
     const opts = mockBedrock.converseStream.mock.calls[0][3]
     expect(opts.ctx).toMatchObject({ sub: 'user-1', searchScope: 'global' })
-    expect(opts.forceToolName).toBe('search_history')
+    const sent = mockBedrock.converseStream.mock.calls[0][2]
+    expect(sent.at(-1)?.role).toBe('user')
+    expect(sent.at(-1)?.content.at(-1)).toEqual({ kind: 'text', text: SEARCH_TURN_INSTRUCTION })
+    // The stored user turn stays as the user wrote it.
+    const stored = mockDynamo.putMessage.mock.calls.find(([row]) => row.role === 'user')![0]
+    expect(JSON.stringify(stored.blocks)).not.toContain(SEARCH_TURN_INSTRUCTION)
   })
 
-  test('without body.search, toolCtx has no searchScope and forceToolName is undefined', async () => {
+  test('without body.search, toolCtx has no searchScope and the user turn carries no search instruction', async () => {
     mockDynamo.getConnection.mockResolvedValue({ userSub: 'user-1', connectedAt: '' })
     mockDynamo.getChat.mockResolvedValue({ PK: 'USER#user-1', SK: 'CHAT#c1', model: MODEL, systemPrompt: '', title: 'New Chat' })
     mockDynamo.listMessages.mockResolvedValue([])
@@ -2613,7 +2620,7 @@ describe('Search (forced search_history turn)', () => {
 
     const opts = mockBedrock.converseStream.mock.calls[0][3]
     expect(opts.ctx?.searchScope).toBeUndefined()
-    expect(opts.forceToolName).toBeUndefined()
+    expect(JSON.stringify(mockBedrock.converseStream.mock.calls[0][2])).not.toContain(SEARCH_TURN_INSTRUCTION)
   })
 
   test('search.scope:"project" is forwarded as-is — buildSearchHistoryCorpus/searchHistory (not sendMessage) own the no-projectId fallback', async () => {

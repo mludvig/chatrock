@@ -251,23 +251,6 @@ describe('bedrockResponses.streamTurn', () => {
     expect(params.tools).toEqual([{ type: 'function', name: 'web_search', description: 'search', parameters: { type: 'object', properties: {} }, strict: false }])
   })
 
-  test('forceToolName sets tool_choice to that function', async () => {
-    mockCreate.mockResolvedValue(fakeStream([
-      { type: 'response.completed', response: { status: 'completed', output_text: '', output: [], usage: undefined } },
-    ]))
-    await drain(bedrockResponsesProvider.streamTurn({
-      modelId: 'global.openai.gpt-6.1-terra',
-      systemPrompt: '',
-      messages: [],
-      tools: [{ name: 'search_history', description: 'x', inputSchema: {} }],
-      settings: {},
-      cacheBoundaryIndex: -1,
-      forceToolName: 'search_history',
-    }))
-    const params = mockCreate.mock.calls[0][0]
-    expect(params.tool_choice).toEqual({ type: 'function', name: 'search_history' })
-  })
-
   test('response.incomplete maps to max_tokens stopReason', async () => {
     const response = { status: 'incomplete', output_text: 'partial', output: [{ type: 'message', id: 'm1', role: 'assistant', status: 'incomplete', content: [{ type: 'output_text', text: 'partial', annotations: [] }] }], usage: undefined }
     mockCreate.mockResolvedValue(fakeStream([

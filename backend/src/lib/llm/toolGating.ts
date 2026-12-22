@@ -19,9 +19,8 @@ export function buildToolList(settings: ModelSettings, ctx?: ToolContext): ToolS
   if (settings.memoryEnabled !== false && !ctx?.sensitive) list.push(MEMORY_TOOL)
   if (ctx?.projectId && settings.memoryEnabled !== false && ctx.projectMemoryEnabled !== false && !ctx.sensitive) list.push(MANAGE_PROJECT_MEMORY_TOOL)
   if (ctx?.projectId) list.push(READ_PROJECT_FILE_TOOL, READ_PROJECT_CHAT_TOOL)
-  // ctx.searchScope is set only for a forced/explicit Search turn (ws/sendMessage.ts) — force
-  // the tool into the list even if searchEnabled:false, since a forced toolChoice requires the
-  // named tool to be present in the offered tool list.
+  // ctx.searchScope is set only for an explicit Search turn (ws/sendMessage.ts), which steers
+  // the model to search_history, so the tool is offered even if searchEnabled:false.
   if (settings.searchEnabled !== false || ctx?.searchScope) list.push(SEARCH_HISTORY_TOOL)
   if (!ctx?.subAgentDepth) list.push(CREATE_VISUAL_TOOL)
   // Only a top-level deep turn gets the sub-agent tool — subAgentDepth is set on the

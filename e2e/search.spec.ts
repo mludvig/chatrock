@@ -22,3 +22,19 @@ test('search scope keeps results in the selected project', async ({ page }) => {
     await request(page, 'DELETE', `/chats/${inside.chatId}`); await request(page, 'DELETE', `/chats/${outside.chatId}`); await request(page, 'DELETE', `/projects/${p.projectId}`)
   }
 })
+
+// See docs/adr/0077-steering-search-turns-instead-of-forcing-the-tool.md.
+test('Ask AI to search calls search_history even on an off-topic prompt', async ({ page }) => {
+  test.setTimeout(120_000)
+  await openApp(page)
+  await page.getByTitle('Search chats and files', { exact: true }).click()
+  await page.getByRole('dialog').getByLabel('Search chats and files').fill('Hello there')
+  await page.getByRole('button', { name: 'Ask AI to search by meaning' }).click()
+  await page.waitForURL(/\/c\/(?!new)[^/]+$/, { timeout: 30_000 })
+  const chatId = page.url().split('/c/')[1]
+  try {
+    await expect(page.locator('.tool-label', { hasText: 'Search history:' }).first()).toBeVisible({ timeout: 90_000 })
+  } finally {
+    await request(page, 'DELETE', `/chats/${chatId}`)
+  }
+})

@@ -51,12 +51,6 @@ export interface ConverseStreamOptions {
   settings?: ModelSettings
   ctx?: ToolContext
   abortSignal?: AbortSignal
-  // Set only for a forced/explicit Search turn (ws/sendMessage.ts) — forces the
-  // provider's toolChoice to this tool name on the FIRST round only (subsequent
-  // rounds, if any, are auto-choice as normal). The named tool must already be in
-  // `tools` (ctx.searchScope makes buildToolList include SEARCH_HISTORY_TOOL even
-  // when searchEnabled:false) or the provider rejects the request.
-  forceToolName?: string
   // Absolute epoch ms past which the round loop stops starting new rounds and falls
   // straight into the final synthesis call — same fall-through as round-budget exhaustion,
   // just triggered by wall-clock instead of round count. Set by ws/sendMessage.ts from the
@@ -162,7 +156,7 @@ async function* streamRounds(
   modelId: string,
   systemPrompt: string,
   messages: NeutralMessage[],
-  { settings = {}, ctx, abortSignal, forceToolName, deadlineAt, takeUserMessages }: ConverseStreamOptions,
+  { settings = {}, ctx, abortSignal, deadlineAt, takeUserMessages }: ConverseStreamOptions,
 ): AsyncGenerator<StreamChunk> {
   const provider = getProvider(modelId)
   const tools = buildToolList(settings, ctx)
@@ -190,9 +184,6 @@ async function* streamRounds(
     // through to the same final synthesis call round-budget exhaustion reaches below.
     if (deadlineAt && Date.now() >= deadlineAt) break
     const builtMessages = [...sanitized, ...newMessages]
-    // Forced toolChoice applies to round 0 only — by round 1 the tool has already run and
-    // the model is narrating/using its result, which must remain free choice.
-    const isForcedRound = round === 0 && !!forceToolName
     const turnRequest = {
       modelId,
       systemPrompt,
@@ -201,7 +192,6 @@ async function* streamRounds(
       settings,
       cacheBoundaryIndex,
       abortSignal,
-      forceToolName: isForcedRound ? forceToolName : undefined,
     }
     let result: TurnResult | undefined
 

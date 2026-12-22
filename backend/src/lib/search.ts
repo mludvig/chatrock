@@ -29,6 +29,10 @@ export interface SearchHistoryResult {
 // (ULID desc / sortByRecent), so slicing keeps the most recent items.
 export const SEARCH_HISTORY_CORPUS_CAP = 200
 
+// Appended to the live user turn of an explicit Search turn; never stored.
+// See docs/adr/0077-steering-search-turns-instead-of-forcing-the-tool.md.
+export const SEARCH_TURN_INSTRUCTION = '(Search mode: call search_history first to look through my past chats and files, then answer.)'
+
 function corpusLine(item: SearchHistoryCorpusItem): string {
   const topics = (item.topics ?? []).join(', ')
   const summary = item.summary.slice(0, 300)
@@ -118,7 +122,7 @@ export interface SearchHistoryContext {
   sub: string
   projectId?: string
   chatId?: string
-  // Set only for a forced/explicit Search turn (see ws/sendMessage.ts) — when present, this is
+  // Set only for an explicit Search turn (see ws/sendMessage.ts) — when present, this is
   // authoritative and model-supplied `input.scope` is ignored. Organic mid-conversation calls
   // leave this undefined and the model's own `scope` choice (still bounded: 'project' always
   // resolves to ctx.projectId, never a model-supplied project id) is used instead.

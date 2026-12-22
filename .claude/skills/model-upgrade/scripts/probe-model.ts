@@ -16,6 +16,8 @@ import { getProvider } from '../../../../backend/src/lib/llm/registry'
 import { decodeOpaque, type NeutralMessage, type Block } from '../../../../backend/src/lib/llm/blocks'
 import type { ToolSpec } from '../../../../backend/src/lib/llm/toolSpec'
 import type { StreamChunk, TurnRequest, TurnResult } from '../../../../backend/src/lib/llm/types'
+import { SEARCH_HISTORY_TOOL } from '../../../../backend/src/lib/tools'
+import { SEARCH_TURN_INSTRUCTION } from '../../../../backend/src/lib/search'
 
 const args = process.argv.slice(2)
 const modelId = args[0]
@@ -123,6 +125,13 @@ async function turn(over: Partial<TurnRequest> & { messages: NeutralMessage[] })
 
 type Outcome = { status: 'PASS' | 'WEAK' | 'FAIL'; detail: string }
 const pass = (ok: boolean, detail: string): Outcome => ({ status: ok ? 'PASS' : 'WEAK', detail })
+// A Search turn as ws/sendMessage.ts sends it: the steering line appended to the user turn.
+const SEARCH_TURN_TOOLS = [WEATHER_TOOL, SCREENSHOT_TOOL, SEARCH_HISTORY_TOOL]
+const searchTurn = (prompt: string) => user(text(prompt), text(SEARCH_TURN_INSTRUCTION))
+const searchCalled = (r: Run): Outcome => {
+  const call = r.result.content.find(b => b.kind === 'tool_call')
+  return pass(call?.kind === 'tool_call' && call.name === 'search_history', call?.kind === 'tool_call' ? `called ${call.name}` : `no call; "${short(r.text)}"`)
+}
 const short = (s: string, n = 90) => s.replace(/\s+/g, ' ').trim().slice(0, n)
 const usageStr = (r: TurnResult) => r.usage
   ? `in=${r.usage.inputTokens} out=${r.usage.outputTokens} cacheRead=${r.usage.cacheReadInputTokens ?? 0} cacheWrite=${r.usage.cacheWriteInputTokens ?? 0}`
@@ -189,24 +198,21 @@ const probes: Record<string, () => Promise<Outcome>> = {
     if (!final) return { status: 'WEAK', detail: `no tool call; said "${short(first.text)}"` }
     return pass(/blue/i.test(final.text), `"${short(final.text)}" (expect blue)`)
   },
-  forced_tool: async () => {
-    const r = await turn({ messages: [user(text('Hello there.'))], tools: [WEATHER_TOOL, SCREENSHOT_TOOL], forceToolName: 'get_weather' })
-    const call = r.result.content.find(b => b.kind === 'tool_call')
-    return pass(call?.kind === 'tool_call' && call.name === 'get_weather', call?.kind === 'tool_call' ? `called ${call.name}` : `no call; "${short(r.text)}"`)
-  },
-  forced_tool_thinking_high: async () => {
-    const r = await turn({ messages: [user(text('Hello there.'))], tools: [WEATHER_TOOL, SCREENSHOT_TOOL], forceToolName: 'get_weather', settings: { thinkingEffort: 'high' } })
-    const call = r.result.content.find(b => b.kind === 'tool_call')
-    return pass(call?.kind === 'tool_call' && call.name === 'get_weather', call?.kind === 'tool_call' ? `called ${call.name}` : `no call; "${short(r.text)}"`)
-  },
-  // A forcedToolChoice:false model is offered only the forced tool and is steered, not forced
-  // (ADR 0058), so forced_tool on "Hello there." is WEAK there by design. This is the Search-turn
-  // analogue: a request the tool is relevant to, which such a model must reliably answer with it.
-  ...Object.fromEntries((['low', 'high'] as ThinkingEffort[]).map(level => [`forced_tool_steered_${level}`, async (): Promise<Outcome> => {
-    const r = await turn({ messages: [user(text('Should I take a jacket in Wellington today?'))], tools: [WEATHER_TOOL, SCREENSHOT_TOOL], forceToolName: 'get_weather', settings: { thinkingEffort: level } })
-    const call = r.result.content.find(b => b.kind === 'tool_call')
-    return pass(call?.kind === 'tool_call' && call.name === 'get_weather', call?.kind === 'tool_call' ? `called ${call.name}` : `no call; "${short(r.text)}"`)
+  // A Search turn: the full tool list and the app's own steering line on an off-topic prompt,
+  // the hardest case for a model to still call search_history. See docs/adr/0077-steering-search-turns-instead-of-forcing-the-tool.md.
+  ...Object.fromEntries((['low', 'high'] as ThinkingEffort[]).map(level => [`search_steered_${level}`, async (): Promise<Outcome> => {
+    const r = await turn({ messages: [searchTurn('Hello there.')], tools: SEARCH_TURN_TOOLS, settings: { thinkingEffort: level } })
+    return searchCalled(r)
   }])),
+  // The same in a chat whose history holds this model's own signed thinking.
+  search_steered_after_thinking: async () => {
+    const q = user(text('Briefly: is 7919 * 7907 + 2 divisible by 3? Think it through.'))
+    const first = await turn({ messages: [q], tools: SEARCH_TURN_TOOLS, settings: { thinkingEffort: 'high' } })
+    const signed = first.result.content.some(b => b.kind === 'thinking' && b.opaque)
+    const r = await turn({ messages: [q, { role: 'assistant', content: first.result.content }, searchTurn('Hello there.')], tools: SEARCH_TURN_TOOLS, settings: { thinkingEffort: 'low' } })
+    const o = searchCalled(r)
+    return { ...o, detail: `${o.detail} (prior thinking signed: ${signed})` }
+  },
   ...Object.fromEntries((['off', 'low', 'medium', 'high', 'max'] as ThinkingEffort[]).map(level => [`thinking_${level}`, async (): Promise<Outcome> => {
     const r = await turn({ messages: [user(text('A bat and a ball cost 1.10 together; the bat costs 1.00 more than the ball. Then: is 7919 * 7907 + 2 divisible by 3? Give both answers only.'))], settings: { thinkingEffort: level } })
     const thought = r.chunks.some(c => c.type === 'thinking_delta') || r.result.content.some(b => b.kind === 'thinking')

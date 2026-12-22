@@ -127,7 +127,6 @@ async function* streamOneTurn(
   settings: ModelSettings,
   cachingEnabled: boolean,
   abortSignal?: AbortSignal,
-  forceToolName?: string,
   recoverThinkingBinding = false,
 ): AsyncGenerator<StreamChunk, RawTurnResult> {
   // Only attach toolConfig when there is at least one real toolSpec — a list
@@ -149,9 +148,7 @@ async function* streamOneTurn(
     system: buildSystemWithCache(systemPrompt, cachingEnabled),
     messages,
     ...inferenceParams,
-    ...(hasRealTools
-      ? { toolConfig: { tools, ...(forceToolName ? { toolChoice: { tool: { name: forceToolName } } } : {}) } }
-      : {}),
+    ...(hasRealTools ? { toolConfig: { tools } } : {}),
   })
 
   await ensureBedrockAuth()
@@ -357,21 +354,12 @@ async function* streamTurn(req: TurnRequest): AsyncGenerator<StreamChunk, TurnRe
   const bedrockMessages = adaptDocuments(req.messages, { pdf: caps.pdf, inlineText: !caps.pdf }).map(fromNeutralMessage)
   const withCache = injectCachePointAt(bedrockMessages, req.cacheBoundaryIndex, cachingEnabled)
 
-  // A model that rejects forced toolChoice gets the forced tool as its only option instead.
-  // See docs/adr/0058-forcing-a-tool-without-toolchoice.md.
-  const toolChoiceForce = caps.forcedToolChoice === false ? undefined : req.forceToolName
-  const offeredTools = req.forceToolName && !toolChoiceForce ? req.tools.filter(t => t.name === req.forceToolName) : req.tools
-
-  let tools = toBedrockToolsWithCache(offeredTools, cachingEnabled)
+  let tools = toBedrockToolsWithCache(req.tools, cachingEnabled)
   if (tools.length === 0 && historyHasToolBlocks(bedrockMessages)) {
     tools = buildDefaultToolSet(cachingEnabled)
   }
 
-  // Bedrock rejects toolChoice together with adaptive thinking — a forced round
-  // always runs with thinking off (a tool-choice round needs none anyway).
-  const roundSettings = toolChoiceForce ? { ...req.settings, thinkingEffort: 'off' as const } : req.settings
-
-  let gen = streamOneTurn(req.modelId, req.systemPrompt, withCache, tools, roundSettings, cachingEnabled, req.abortSignal, toolChoiceForce)
+  let gen = streamOneTurn(req.modelId, req.systemPrompt, withCache, tools, req.settings, cachingEnabled, req.abortSignal)
   let raw: RawTurnResult | undefined
   let emitted = false
   let recoveredBinding = false
@@ -389,7 +377,7 @@ async function* streamTurn(req: TurnRequest): AsyncGenerator<StreamChunk, TurnRe
           !String(e).includes('thinking')) throw e
       recoveredBinding = true
       console.log(JSON.stringify({ event: 'thinking_prefix_recovery', model: req.modelId }))
-      gen = streamOneTurn(req.modelId, req.systemPrompt, withCache, tools, roundSettings, cachingEnabled, req.abortSignal, toolChoiceForce, true)
+      gen = streamOneTurn(req.modelId, req.systemPrompt, withCache, tools, req.settings, cachingEnabled, req.abortSignal, true)
     }
   }
   if (!raw) throw new Error('bedrockConverse.streamTurn: no result from streamOneTurn')

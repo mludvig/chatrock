@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Superseded by `0077-steering-search-turns-instead-of-forcing-the-tool.md`.
 
 ## Context
 

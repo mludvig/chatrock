@@ -127,7 +127,7 @@ Key helpers in `backend/src/lib/tree.ts`:
 `responseId` groups all turns of a single Bedrock call (initial text + tool-use turns + tool-result turns). A display bubble = one `responseId` group collapsed into steps[].
 
 **WS payload contract** (`ws/sendMessage.ts` / `api/ws.ts`):
-- Normal send: `{ chatId, content, model, systemPrompt, modelSettings, search? }` — persists user turn at current leaf, streams answer. `search: { scope: 'project'|'global' }` forces `search_history` tool on this turn.
+- Normal send: `{ chatId, content, model, systemPrompt, modelSettings, search? }` — persists user turn at current leaf, streams answer. `search: { scope: 'project'|'global' }` steers this turn to the `search_history` tool.
 - Re-run: `{ chatId, parentId, model, systemPrompt, modelSettings }` — no `content`; streams new sibling answer under `parentId`
 - Edit: `{ chatId, parentId, content, model, systemPrompt, modelSettings }` — persists new user sibling under `parentId`, streams answer
 - Cancel: `{ chatId }` — see Cancel above.
@@ -166,7 +166,7 @@ The server pushes JSON frames; the frontend `api/ws.ts` routes them to the Zusta
 
 ## Adding or updating a model
 
-1. **Research and live-test it.** Confirm the inference profile exists (`aws bedrock list-inference-profiles --region $AWS_REGION --type-equals SYSTEM_DEFINED`), then exercise every capability flag its `backend/src/config/models.ts` entry claims against the real API — images, documents, cache points, forced `toolChoice` with and without thinking, each thinking level, temperature rejection. Record what was verified, and when, in a comment on the entry, as the existing entries do.
+1. **Research and live-test it.** Confirm the inference profile exists (`aws bedrock list-inference-profiles --region $AWS_REGION --type-equals SYSTEM_DEFINED`), then exercise every capability flag its `backend/src/config/models.ts` entry claims against the real API — images, documents, cache points, Search-turn steering with and without thinking, each thinking level, temperature rejection. Record what was verified, and when, in a comment on the entry, as the existing entries do.
 2. **Update every list.** A model that supersedes another takes the retired ids in its `replaces` (see "Retired models" in `backend/AGENTS.md`). Update the Models table in `README.md` and its "as of" month, and the model examples in the `AGENTS.md` files.
 3. **Look for leftovers.** Grep for the old model ids and display names. The only expected hits are `replaces` lists, the migration tests that exercise them, and ADRs (which stay as written).
 
@@ -182,7 +182,7 @@ Read it before adding anything that streams, polls, or reconnects; it ends in a 
 ## Key gotchas
 
 - **Inference profiles**: models use `global.*` cross-region inference profiles (`global.anthropic.claude-opus-5-6` etc.), not direct model IDs. Verify with `aws bedrock list-inference-profiles --region $AWS_REGION --type-equals SYSTEM_DEFINED`.
-- **Thinking API**: adaptive thinking (`type=adaptive` + `output_config.effort`) is what the Claude models expect — not `type=enabled`/`budget_tokens`. Never send temperature/topP; current Claude models reject them. Forced `toolChoice` and thinking are mutually exclusive, so a forced round runs with thinking off — except on models marked `forcedToolChoice: false` (Sonnet 5.6, Opus 5.6, Fable 5.2), which reject a forced `toolChoice` outright and are instead offered only the forced tool, with no `toolChoice` (`docs/adr/0058-forcing-a-tool-without-toolchoice.md`).
+- **Thinking API**: adaptive thinking (`type=adaptive` + `output_config.effort`) is what the Claude models expect — not `type=enabled`/`budget_tokens`. Never send temperature/topP; current Claude models reject them. Chatrock never sends a forced `toolChoice`: current Claude models reject it, and a Search turn steers the model to `search_history` with a line in the user turn instead (`docs/adr/0077-steering-search-turns-instead-of-forcing-the-tool.md`).
 - **WS authorizer**: TTL caching (`authorizer_result_ttl_in_seconds`) is not valid for WebSocket APIs — omit it.
 - **`cd` in Bash**: avoid `cd` in commands; use `--prefix` or absolute paths to keep auto-approval working.
 - **Screenshots**: save to `.screenshots/YYYY-MM-DD-description.jpg`.

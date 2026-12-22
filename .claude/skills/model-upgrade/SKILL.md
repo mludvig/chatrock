@@ -8,8 +8,7 @@ description: Add, replace, upgrade or retire an LLM model in chatrock (backend/s
 Chatrock's model registry is `backend/src/config/models.ts`. Each entry's `capabilities`
 drive real request shapes in the provider adapters (`backend/src/lib/llm/providers/`), so a
 wrong flag is not cosmetic: a `cachePoint` sent to a model without caching is an
-`AccessDeniedException`, a forced `toolChoice` sent to a model that rejects it fails every
-Search turn, a missing thinking level silently downgrades the composer. Every claim in an
+`AccessDeniedException`, a Search turn a model ignores never searches, a missing thinking level silently downgrades the composer. Every claim in an
 entry should therefore come from a live probe, not from the model card or from the entry it
 replaces. Docs tell you what *should* work; the probe tells you what the app's actual
 requests do.
@@ -45,8 +44,7 @@ It bundles `scripts/probe-model.ts` with the backend's esbuild and calls
 `MODELS` yet it registers a temporary entry (default: Responses provider, every capability
 on); `--caps` merges overrides into the entry, e.g.
 `--caps '{"provider":"bedrock-converse","thinking":"adaptive"}'`. Re-run with different
-`--caps` values to find what the model accepts (e.g. each `thinkingOff` value, or
-`forcedToolChoice:false`). An unregistered `--from` model gets the same temporary entry, with
+`--caps` values to find what the model accepts (e.g. each `thinkingOff` value). An unregistered `--from` model gets the same temporary entry, with
 `--from-caps` as its overrides — pass the new model's caps there when switching *from* it.
 
 Probes, and the capability each one decides:
@@ -57,8 +55,7 @@ Probes, and the capability each one decides:
 | `image`, `tool_result_image` | `attachments`; browser screenshots arrive as images *inside a tool result* |
 | `document_pdf`, `document_txt` | `pdf` (WEAK with pdf off is expected: the model gets a note); `document_txt` must pass on every model |
 | `tool_roundtrip` | tool calling at all |
-| `forced_tool`, `forced_tool_thinking_high` | `forcedToolChoice` (ADR 0058); WEAK by design on a `forcedToolChoice: false` model, which is steered rather than forced |
-| `forced_tool_steered_low`, `forced_tool_steered_high` | the `forcedToolChoice: false` fallback: a relevant request with only the forced tool offered must call it |
+| `search_steered_low`, `search_steered_high`, `search_steered_after_thinking` | Search turns (ADR 0077): an off-topic prompt with the app's steering line and the full tool list must call `search_history`, also after a turn with signed thinking. WEAK means Search turns don't search on this model |
 | `thinking_<level>` | `thinking` mode and `thinkingLevels`; on Converse also `thinkingOff` |
 | `reasoning_replay`, `reasoning_replay_high`, `reasoning_replay_arithmetic` | follow-up turns replaying this model's own reasoning (ADR 0052); an empty answer is WEAK — check `stop=` |
 | `followup_without_reasoning` | the same follow-up with reasoning stripped, to tell a replay problem from a conversation problem |

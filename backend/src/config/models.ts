@@ -17,9 +17,6 @@ export interface ModelCapabilities {
   // reasons when the field is omitted); Opus/Sonnet 5.6 and Fable 5.2 accept no off switch
   // whatsoever ('disabled' and 'between_tools' are both rejected).
   thinkingOff?: 'disabled'
-  // false -> the model rejects a forced toolChoice; a forced round offers only the forced tool
-  // instead. Omit -> supported. See docs/adr/0058-forcing-a-tool-without-toolchoice.md.
-  forcedToolChoice?: false
   attachments: boolean                          // images
   // PDF input. Text documents (txt/csv/md) work on every model. See docs/adr/0071-pdf-support-separate-from-text-documents.md.
   pdf: boolean
@@ -67,13 +64,13 @@ export const MODELS: Model[] = [
     id: 'global.anthropic.claude-fable-5-2',
     name: 'Claude Fable 5.2',
     replaces: ['global.anthropic.claude-fable-5-1', 'global.anthropic.claude-fable-5'],
-    capabilities: { provider: 'bedrock-converse', thinking: 'adaptive', forcedToolChoice: false, attachments: true, pdf: true, promptCaching: 'explicit', maxOutputTokens: 16000 },
+    capabilities: { provider: 'bedrock-converse', thinking: 'adaptive', attachments: true, pdf: true, promptCaching: 'explicit', maxOutputTokens: 16000 },
   },
   // Opus 5.6 and Sonnet 5.6 verified live Dec 2026: images (also inside a tool result), PDF/txt
   // documents, cachePoints (system, tools and a tool-result boundary), adaptive thinking at every
   // effort and own signed-thinking replay work. A forced toolChoice and both thinking off switches
-  // ('disabled', 'between_tools') are rejected; offered only the forced tool, both call it on a
-  // relevant request (ADR 0058). Chats switch to and from Opus/Sonnet 5.5, Fable 5.2, Haiku 5.5
+  // ('disabled', 'between_tools') are rejected; a steered Search turn calls search_history even on
+  // an off-topic prompt and after signed thinking (ADR 0077). Chats switch to and from Opus/Sonnet 5.5, Fable 5.2, Haiku 5.5
   // and GPT-6.1 Sol with reasoning replayed, including inside a tool round.
   {
     id: 'global.anthropic.claude-opus-5-6',
@@ -83,13 +80,13 @@ export const MODELS: Model[] = [
       'global.anthropic.claude-opus-5', 'global.anthropic.claude-opus-5-1',
       'global.anthropic.claude-opus-4-8', 'apac.anthropic.claude-opus-4-8',
     ],
-    capabilities: { provider: 'bedrock-converse', thinking: 'adaptive', forcedToolChoice: false, attachments: true, pdf: true, promptCaching: 'explicit', maxOutputTokens: 16000 },
+    capabilities: { provider: 'bedrock-converse', thinking: 'adaptive', attachments: true, pdf: true, promptCaching: 'explicit', maxOutputTokens: 16000 },
   },
   {
     id: 'global.anthropic.claude-sonnet-5-6',
     name: 'Claude Sonnet 5.6',
     replaces: ['global.anthropic.claude-sonnet-5-5', 'global.anthropic.claude-sonnet-5', 'global.anthropic.claude-sonnet-4-6', 'apac.anthropic.claude-sonnet-4-6'],
-    capabilities: { provider: 'bedrock-converse', thinking: 'adaptive', forcedToolChoice: false, attachments: true, pdf: true, promptCaching: 'explicit', maxOutputTokens: 16000 },
+    capabilities: { provider: 'bedrock-converse', thinking: 'adaptive', attachments: true, pdf: true, promptCaching: 'explicit', maxOutputTokens: 16000 },
   },
   // Verified live Oct 2026: images, PDF/txt documents, cachePoints,
   // forced toolChoice (with or without thinking) and adaptive thinking at every effort all

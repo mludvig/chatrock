@@ -22,7 +22,7 @@ export interface ToolContext {
   projectId?: string
   chatId?: string
   webSearchProvider?: 'jina' | 'agentcore'
-  // Set only for a forced/explicit Search turn (ws/sendMessage.ts) — see SearchHistoryContext
+  // Set only for an explicit Search turn (ws/sendMessage.ts) — see SearchHistoryContext
   // in lib/search.ts for why this overrides any model-supplied scope on that turn.
   searchScope?: 'project' | 'global'
   sensitive?: boolean
