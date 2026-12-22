@@ -66,7 +66,7 @@ for (const thinkingOnly of [true, false]) {
 test('Continue completes through the live Opus provider without assistant prefill', async ({ page }) => {
   await page.goto('/c/new')
   await expect(page.locator('.chat-view')).toBeVisible()
-  await page.locator('.model-picker').selectOption('global.anthropic.claude-opus-5-5')
+  await page.locator('.model-picker').selectOption('global.anthropic.claude-opus-5-6')
   await page.locator('select[title="Thinking effort"]').selectOption('low')
   await page.locator('.message-input').fill('Reply with exactly "Ready". Do not use tools.')
   await page.locator('.btn-send').click()

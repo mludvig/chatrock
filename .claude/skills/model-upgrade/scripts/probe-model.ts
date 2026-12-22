@@ -20,7 +20,7 @@ import type { StreamChunk, TurnRequest, TurnResult } from '../../../../backend/s
 const args = process.argv.slice(2)
 const modelId = args[0]
 if (!modelId || modelId.startsWith('--')) {
-  console.error("Usage: probe.sh <modelId> [--caps '<json>'] [--only name,name] [--from <modelId>]")
+  console.error("Usage: probe.sh <modelId> [--caps '<json>'] [--only name,name] [--from <modelId>] [--from-caps '<json>']")
   process.exit(2)
 }
 const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined }
@@ -32,7 +32,8 @@ const fromModel = flag('--from')
 
 // An unregistered id (the probed model, or a --from model not added yet) gets a temporary
 // entry; without one getCapabilities falls back to Converse with no thinking, which silently
-// runs the model through the wrong provider. --caps applies to the probed model only.
+// runs the model through the wrong provider. --caps applies to the probed model, --from-caps to
+// an unregistered --from model.
 function register(id: string, override: Partial<ModelCapabilities>) {
   const existing = MODELS.find(m => m.id === id)
   if (existing) {
@@ -49,7 +50,7 @@ function register(id: string, override: Partial<ModelCapabilities>) {
   })
 }
 register(modelId, capsOverride)
-if (fromModel) register(fromModel, {})
+if (fromModel) register(fromModel, JSON.parse(flag('--from-caps') ?? '{}'))
 const caps = getCapabilities(modelId)
 const provider = getProvider(modelId)
 
@@ -198,6 +199,14 @@ const probes: Record<string, () => Promise<Outcome>> = {
     const call = r.result.content.find(b => b.kind === 'tool_call')
     return pass(call?.kind === 'tool_call' && call.name === 'get_weather', call?.kind === 'tool_call' ? `called ${call.name}` : `no call; "${short(r.text)}"`)
   },
+  // A forcedToolChoice:false model is offered only the forced tool and is steered, not forced
+  // (ADR 0058), so forced_tool on "Hello there." is WEAK there by design. This is the Search-turn
+  // analogue: a request the tool is relevant to, which such a model must reliably answer with it.
+  ...Object.fromEntries((['low', 'high'] as ThinkingEffort[]).map(level => [`forced_tool_steered_${level}`, async (): Promise<Outcome> => {
+    const r = await turn({ messages: [user(text('Should I take a jacket in Wellington today?'))], tools: [WEATHER_TOOL, SCREENSHOT_TOOL], forceToolName: 'get_weather', settings: { thinkingEffort: level } })
+    const call = r.result.content.find(b => b.kind === 'tool_call')
+    return pass(call?.kind === 'tool_call' && call.name === 'get_weather', call?.kind === 'tool_call' ? `called ${call.name}` : `no call; "${short(r.text)}"`)
+  }])),
   ...Object.fromEntries((['off', 'low', 'medium', 'high', 'max'] as ThinkingEffort[]).map(level => [`thinking_${level}`, async (): Promise<Outcome> => {
     const r = await turn({ messages: [user(text('A bat and a ball cost 1.10 together; the bat costs 1.00 more than the ball. Then: is 7919 * 7907 + 2 divisible by 3? Give both answers only.'))], settings: { thinkingEffort: level } })
     const thought = r.chunks.some(c => c.type === 'thinking_delta') || r.result.content.some(b => b.kind === 'thinking')
@@ -273,6 +282,22 @@ const probes: Record<string, () => Promise<Outcome>> = {
     const reasoning = first.result.content.find(b => b.kind === 'thinking')
     const kind = reasoning?.kind === 'thinking' ? (reasoning.opaque ? `${reasoning.opaque.provider}:${Object.keys(decodeOpaque<object>(reasoning.opaque)).join('+')}` : 'unsigned') : 'none'
     return pass(/20/.test(second.text), `from ${from} (reasoning on the tool call: ${kind}): "${short(second.text, 40)}" stop=${second.result.stopReason}`)
+  },
+  // A background-job-sized one-shot call (memory extraction, search ranking): a long transcript
+  // in, JSON out. out= and ms show what a model without a thinking off switch costs per turn.
+  once_extraction: async () => {
+    const transcript = Array.from({ length: 60 }, (_, i) => i % 2
+      ? `Assistant: Noted, point ${i}. For the deployment we will keep using the ${['blue', 'green'][i % 2]} environment and review it next sprint.`
+      : `User: Another detail, number ${i}: I prefer concise answers, I live in Wellington, and our team ships on Thursdays.`).join('\n')
+    const start = Date.now()
+    const r = await provider.once({
+      modelId, maxTokens: 1024,
+      systemPrompt: 'Extract durable facts about the user from the transcript. Reply with JSON only: {"memories":[{"text":"...","category":"identity|preference|style|other"}]}',
+      messages: [user(text(transcript))],
+    })
+    let ok = false
+    try { ok = Array.isArray(JSON.parse(r.text.replace(/^```(json)?|```$/g, '').trim()).memories) } catch { /* not JSON */ }
+    return pass(ok, `${Date.now() - start}ms out=${r.usage?.outputTokens ?? '?'} "${short(r.text, 60)}"`)
   },
   once: async () => {
     const r = await provider.once({ modelId, systemPrompt: 'Reply with a three-word title.', messages: [user(text('A chat about baking sourdough bread at home.'))], maxTokens: 64 })

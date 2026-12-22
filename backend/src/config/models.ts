@@ -13,10 +13,10 @@ export interface ModelCapabilities {
   // thinking:'effort' model lists them, since those APIs differ on 'off'.
   thinkingLevels?: ThinkingEffort[]
   // The Converse thinking.type sent to turn thinking off (effort 'off', one-shot calls). Omit ->
-  // no thinking field at all. Each model takes a different one: Sonnet 5.5 rejects 'disabled'
-  // and wants 'between_tools', Haiku 5.5 rejects 'between_tools' and still reasons when the
-  // field is omitted, and Opus 5.5/Fable 5.2 accept no off switch whatsoever.
-  thinkingOff?: 'disabled' | 'between_tools'
+  // no thinking field at all. Haiku 5.5 takes 'disabled' (it rejects 'between_tools' and still
+  // reasons when the field is omitted); Opus/Sonnet 5.6 and Fable 5.2 accept no off switch
+  // whatsoever ('disabled' and 'between_tools' are both rejected).
+  thinkingOff?: 'disabled'
   // false -> the model rejects a forced toolChoice; a forced round offers only the forced tool
   // instead. Omit -> supported. See docs/adr/0058-forcing-a-tool-without-toolchoice.md.
   forcedToolChoice?: false
@@ -61,7 +61,7 @@ export const MODELS: Model[] = [
   // adaptive thinking at every effort work; a forced toolChoice and both thinking off switches
   // ('disabled', 'between_tools') are rejected. Unlike 5.1 it returns signed thinking, and replaying
   // it works — except that a follow-up asking for what only its hidden thinking held stops with
-  // content_filtered and no content. Chats from Fable 5.1, Opus 5.5 (signed thinking) and GPT
+  // content_filtered and no content. Chats from Fable 5.1, Opus 5.6 (signed thinking) and GPT
   // continue on it.
   {
     id: 'global.anthropic.claude-fable-5-2',
@@ -69,20 +69,27 @@ export const MODELS: Model[] = [
     replaces: ['global.anthropic.claude-fable-5-1', 'global.anthropic.claude-fable-5'],
     capabilities: { provider: 'bedrock-converse', thinking: 'adaptive', forcedToolChoice: false, attachments: true, pdf: true, promptCaching: 'explicit', maxOutputTokens: 16000 },
   },
+  // Opus 5.6 and Sonnet 5.6 verified live Dec 2026: images (also inside a tool result), PDF/txt
+  // documents, cachePoints (system, tools and a tool-result boundary), adaptive thinking at every
+  // effort and own signed-thinking replay work. A forced toolChoice and both thinking off switches
+  // ('disabled', 'between_tools') are rejected; offered only the forced tool, both call it on a
+  // relevant request (ADR 0058). Chats switch to and from Opus/Sonnet 5.5, Fable 5.2, Haiku 5.5
+  // and GPT-6.1 Sol with reasoning replayed, including inside a tool round.
   {
-    id: 'global.anthropic.claude-opus-5-5',
-    name: 'Claude Opus 5.5',
+    id: 'global.anthropic.claude-opus-5-6',
+    name: 'Claude Opus 5.6',
     replaces: [
+      'global.anthropic.claude-opus-5-5',
       'global.anthropic.claude-opus-5', 'global.anthropic.claude-opus-5-1',
       'global.anthropic.claude-opus-4-8', 'apac.anthropic.claude-opus-4-8',
     ],
     capabilities: { provider: 'bedrock-converse', thinking: 'adaptive', forcedToolChoice: false, attachments: true, pdf: true, promptCaching: 'explicit', maxOutputTokens: 16000 },
   },
   {
-    id: 'global.anthropic.claude-sonnet-5-5',
-    name: 'Claude Sonnet 5.5',
-    replaces: ['global.anthropic.claude-sonnet-5', 'global.anthropic.claude-sonnet-4-6', 'apac.anthropic.claude-sonnet-4-6'],
-    capabilities: { provider: 'bedrock-converse', thinking: 'adaptive', thinkingOff: 'between_tools', forcedToolChoice: false, attachments: true, pdf: true, promptCaching: 'explicit', maxOutputTokens: 16000 },
+    id: 'global.anthropic.claude-sonnet-5-6',
+    name: 'Claude Sonnet 5.6',
+    replaces: ['global.anthropic.claude-sonnet-5-5', 'global.anthropic.claude-sonnet-5', 'global.anthropic.claude-sonnet-4-6', 'apac.anthropic.claude-sonnet-4-6'],
+    capabilities: { provider: 'bedrock-converse', thinking: 'adaptive', forcedToolChoice: false, attachments: true, pdf: true, promptCaching: 'explicit', maxOutputTokens: 16000 },
   },
   // Verified live Oct 2026: images, PDF/txt documents, cachePoints,
   // forced toolChoice (with or without thinking) and adaptive thinking at every effort all
@@ -190,7 +197,7 @@ export const MODELS: Model[] = [
   },
 ]
 
-export const DEFAULT_CHAT_MODEL = 'global.anthropic.claude-sonnet-5-5'
+export const DEFAULT_CHAT_MODEL = 'global.anthropic.claude-sonnet-5-6'
 
 // Independent of the narrator model. Use a registry id from either provider.
 // See docs/adr/0063-general-visual-artifacts-and-response-style.md.

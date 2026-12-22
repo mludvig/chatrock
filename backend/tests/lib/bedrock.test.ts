@@ -90,7 +90,7 @@ test('recovers a thinking prefix mismatch once without changing canonical reques
   expect(getMockSend()).toHaveBeenCalledTimes(2)
   const first = getMockSend().mock.calls[0][0].input
   const second = getMockSend().mock.calls[1][0].input
-  expect(first.additionalModelRequestFields.anthropic_beta).toBeUndefined()
+  expect(first.additionalModelRequestFields?.anthropic_beta).toBeUndefined()
   expect(second.additionalModelRequestFields).toMatchObject({
     anthropic_beta: ['thinking-binding-controls-2026-08-01'],
     thinking: { block_binding: { prefix_mismatch_behavior: 'drop_block' } },
@@ -1351,7 +1351,7 @@ describe('converseStream forceToolName (forced Search turn)', () => {
     ]))
 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    for await (const _chunk of converseStream('global.anthropic.claude-sonnet-5-5', '', [], {
+    for await (const _chunk of converseStream('global.anthropic.claude-sonnet-5-6', '', [], {
       settings: { thinkingEffort: 'low' },
       ctx: { sub: 'user-1', searchScope: 'global' },
       forceToolName: 'search_history',
@@ -1394,8 +1394,8 @@ describe('converseOnce thinking-off field', () => {
   const okOnce = () => ({ output: { message: { role: 'assistant', content: [{ text: 'ok' }] } }, usage: { inputTokens: 1, outputTokens: 1 } })
 
   test.each([
-    ['global.anthropic.claude-sonnet-5-5', { thinking: { type: 'between_tools' } }],
-    ['global.anthropic.claude-opus-5-5', undefined],
+    ['global.anthropic.claude-sonnet-5-6', undefined],
+    ['global.anthropic.claude-opus-5-6', undefined],
     ['global.anthropic.claude-fable-5-2', undefined],
     ['global.anthropic.claude-haiku-5-5', { thinking: { type: 'disabled' } }],
   ])('%s sends %j', async (modelId, expected) => {
@@ -1407,8 +1407,8 @@ describe('converseOnce thinking-off field', () => {
 
   test.each([
     ['global.anthropic.claude-haiku-5-5', { thinking: { type: 'disabled' } }],
-    ['global.anthropic.claude-sonnet-5-5', { thinking: { type: 'between_tools' } }],
-    ['global.anthropic.claude-opus-5-5', undefined],
+    ['global.anthropic.claude-sonnet-5-6', undefined],
+    ['global.anthropic.claude-opus-5-6', undefined],
   ])('a chat turn at effort off on %s sends %j', async (modelId, expected) => {
     getMockSend().mockResolvedValueOnce(fakeStreamResponse([
       { contentBlockStart: { contentBlockIndex: 0, start: {} } },

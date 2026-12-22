@@ -44,18 +44,20 @@ test('resolveModelId keeps a live model id unchanged', () => {
 
 test('resolveModelId hands a retired id to the model that replaces it', () => {
   expect(resolveModelId('global.anthropic.claude-opus-5')).toEqual({
-    model: 'global.anthropic.claude-opus-5-5', migratedFrom: 'global.anthropic.claude-opus-5',
+    model: 'global.anthropic.claude-opus-5-6', migratedFrom: 'global.anthropic.claude-opus-5',
   })
   expect(resolveModelId('global.openai.gpt-5.6-sol').model).toBe('global.openai.gpt-6.1-sol')
   expect(resolveModelId('global.openai.gpt-6-sol').model).toBe('global.openai.gpt-6.1-sol')
   expect(resolveModelId('global.xai.grok-4.6').model).toBe('global.xai.grok-4.7')
   expect(resolveModelId('global.anthropic.claude-fable-5-1').model).toBe('global.anthropic.claude-fable-5-2')
   expect(resolveModelId('global.anthropic.claude-fable-5').model).toBe('global.anthropic.claude-fable-5-2')
-  expect(resolveModelId('global.anthropic.claude-sonnet-5-5').model).toBe('global.anthropic.claude-sonnet-5-5')
+  expect(resolveModelId('global.anthropic.claude-sonnet-5-6').model).toBe('global.anthropic.claude-sonnet-5-6')
   expect(resolveModelId('global.openai.gpt-5.6-luna').model).toBe('global.openai.gpt-6-luna')
   expect(resolveModelId('global.openai.gpt-5.6-terra').model).toBe('global.openai.gpt-6.1-terra')
   expect(resolveModelId('global.openai.gpt-6.2-astra').model).toBe('global.openai.gpt-6.3-astra')
   expect(resolveModelId('global.openai.gpt-6-astra').model).toBe('global.openai.gpt-6.3-astra')
+  expect(resolveModelId('global.anthropic.claude-opus-5-5').model).toBe('global.anthropic.claude-opus-5-6')
+  expect(resolveModelId('global.anthropic.claude-sonnet-5-5').model).toBe('global.anthropic.claude-sonnet-5-6')
 })
 
 test('resolveModelId falls back to DEFAULT_CHAT_MODEL for an id nothing replaces', () => {
@@ -64,7 +66,7 @@ test('resolveModelId falls back to DEFAULT_CHAT_MODEL for an id nothing replaces
 
 test('currentModelId returns a live id or its successor, never the default', () => {
   expect(currentModelId(DEFAULT_CHAT_MODEL)).toBe(DEFAULT_CHAT_MODEL)
-  expect(currentModelId('global.anthropic.claude-opus-5')).toBe('global.anthropic.claude-opus-5-5')
+  expect(currentModelId('global.anthropic.claude-opus-5')).toBe('global.anthropic.claude-opus-5-6')
   expect(currentModelId('no.such.model')).toBeUndefined()
 })
 

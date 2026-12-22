@@ -37,7 +37,7 @@ is the operational version of those.
 ## 2. Probe
 
 ```bash
-.claude/skills/model-upgrade/scripts/probe.sh <modelId> [--caps '<json>'] [--only a,b] [--from <modelId>]
+.claude/skills/model-upgrade/scripts/probe.sh <modelId> [--caps '<json>'] [--only a,b] [--from <modelId>] [--from-caps '<json>']
 ```
 
 It bundles `scripts/probe-model.ts` with the backend's esbuild and calls
@@ -46,7 +46,8 @@ It bundles `scripts/probe-model.ts` with the backend's esbuild and calls
 on); `--caps` merges overrides into the entry, e.g.
 `--caps '{"provider":"bedrock-converse","thinking":"adaptive"}'`. Re-run with different
 `--caps` values to find what the model accepts (e.g. each `thinkingOff` value, or
-`forcedToolChoice:false`).
+`forcedToolChoice:false`). An unregistered `--from` model gets the same temporary entry, with
+`--from-caps` as its overrides — pass the new model's caps there when switching *from* it.
 
 Probes, and the capability each one decides:
 
@@ -56,7 +57,8 @@ Probes, and the capability each one decides:
 | `image`, `tool_result_image` | `attachments`; browser screenshots arrive as images *inside a tool result* |
 | `document_pdf`, `document_txt` | `pdf` (WEAK with pdf off is expected: the model gets a note); `document_txt` must pass on every model |
 | `tool_roundtrip` | tool calling at all |
-| `forced_tool`, `forced_tool_thinking_high` | `forcedToolChoice` (ADR 0058) |
+| `forced_tool`, `forced_tool_thinking_high` | `forcedToolChoice` (ADR 0058); WEAK by design on a `forcedToolChoice: false` model, which is steered rather than forced |
+| `forced_tool_steered_low`, `forced_tool_steered_high` | the `forcedToolChoice: false` fallback: a relevant request with only the forced tool offered must call it |
 | `thinking_<level>` | `thinking` mode and `thinkingLevels`; on Converse also `thinkingOff` |
 | `reasoning_replay`, `reasoning_replay_high`, `reasoning_replay_arithmetic` | follow-up turns replaying this model's own reasoning (ADR 0052); an empty answer is WEAK — check `stop=` |
 | `followup_without_reasoning` | the same follow-up with reasoning stripped, to tell a replay problem from a conversation problem |

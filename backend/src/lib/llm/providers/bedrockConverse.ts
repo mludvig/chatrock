@@ -133,9 +133,10 @@ async function* streamOneTurn(
   // Only attach toolConfig when there is at least one real toolSpec — a list
   // containing only CACHE_POINT_TOOL (no toolSpec) is treated as empty.
   const hasRealTools = tools.some(t => 'toolSpec' in (t as object))
-  const inferenceParams = buildInferenceParams(modelId, settings)
+  const inferenceParams: { inferenceConfig: Record<string, unknown>; additionalModelRequestFields?: DocumentType } = buildInferenceParams(modelId, settings)
   if (recoverThinkingBinding) {
-    const fields = inferenceParams.additionalModelRequestFields as Record<string, DocumentType>
+    // A model with no off switch at effort off sends no additional fields at all.
+    const fields = (inferenceParams.additionalModelRequestFields ??= {}) as Record<string, DocumentType>
     fields.anthropic_beta = ['thinking-binding-controls-2026-08-01']
     fields.thinking = {
       type: 'adaptive',

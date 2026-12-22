@@ -424,7 +424,7 @@ test('sends error event for COMPLETELY_FAKE_EXPENSIVE_MODEL', async () => {
 
 test('send records lastMessageAt, the model, and the composer effort/depth on the chat', async () => {
   mockDynamo.getConnection.mockResolvedValue({ userSub: 'user-1', connectedAt: '' })
-  mockDynamo.getChat.mockResolvedValue({ PK: 'USER#user-1', SK: 'CHAT#c1', model: 'global.anthropic.claude-sonnet-5-5', systemPrompt: '', title: 'T', activeLeafId: null, modelSettings: { webSearchEnabled: false, thinkingEffort: 'low' } })
+  mockDynamo.getChat.mockResolvedValue({ PK: 'USER#user-1', SK: 'CHAT#c1', model: 'global.anthropic.claude-sonnet-5-6', systemPrompt: '', title: 'T', activeLeafId: null, modelSettings: { webSearchEnabled: false, thinkingEffort: 'low' } })
   mockDynamo.listMessages.mockResolvedValue([])
   mockDynamo.putMessage.mockResolvedValue(undefined)
   mockDynamo.updateChatActiveLeaf.mockResolvedValue(undefined)
@@ -435,13 +435,13 @@ test('send records lastMessageAt, the model, and the composer effort/depth on th
   mockBedrock.converseStream.mockReturnValue(fakeStream())
 
   await buildHandler(mockPost)(makeEvent({
-    chatId: 'c1', content: 'Hi', model: 'global.anthropic.claude-opus-5-5', systemPrompt: '',
+    chatId: 'c1', content: 'Hi', model: 'global.anthropic.claude-opus-5-6', systemPrompt: '',
     modelSettings: { thinkingEffort: 'medium', researchDepth: 'extended', webSearchEnabled: true, memoryEnabled: true },
   }))
 
   // Only effort/depth are merged into the stored overrides — the other sent values are
   // resolved prefs/project defaults, and must not be baked into the chat as overrides.
-  expect(mockDynamo.recordChatSend).toHaveBeenCalledWith('user-1', 'c1', 'global.anthropic.claude-opus-5-5',
+  expect(mockDynamo.recordChatSend).toHaveBeenCalledWith('user-1', 'c1', 'global.anthropic.claude-opus-5-6',
     { webSearchEnabled: false, thinkingEffort: 'medium', researchDepth: 'extended' })
 })
 
@@ -457,8 +457,8 @@ test('a retired model id is sent and recorded as its successor', async () => {
 
   await buildHandler(mockPost)(makeEvent({ chatId: 'c1', content: 'Hi', model: 'global.anthropic.claude-opus-5', systemPrompt: '' }))
 
-  expect(mockDynamo.recordChatSend).toHaveBeenCalledWith('user-1', 'c1', 'global.anthropic.claude-opus-5-5', expect.anything())
-  expect(mockBedrock.converseStream.mock.calls[0][0]).toBe('global.anthropic.claude-opus-5-5')
+  expect(mockDynamo.recordChatSend).toHaveBeenCalledWith('user-1', 'c1', 'global.anthropic.claude-opus-5-6', expect.anything())
+  expect(mockBedrock.converseStream.mock.calls[0][0]).toBe('global.anthropic.claude-opus-5-6')
 })
 
 test('an invalid model is rejected without recording anything on the chat', async () => {
